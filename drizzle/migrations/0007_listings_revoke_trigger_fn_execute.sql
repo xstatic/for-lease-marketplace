@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.listings_before_write(), public.listing_child_before_write(), public.listing_inquiry_before_write() FROM public, anon, authenticated;
