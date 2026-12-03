@@ -47,3 +47,11 @@ use the editor.
 - New market-scoped tables: `market_id` + `owner_id` with defaults `current_market_id()`/`auth.uid()`, RLS `can_access_market_row(market_id, owner_id)`, `lock_market_and_owner()` update trigger, and `enforce_market_boundary('<geo column>')` for locations; add checks to `scripts/phase1/isolation.sql`. Why: one proven isolation pattern.
 - `scripts/phase1/isolation.sql` is the permanent database regression gate: run it with the database SQL tool; it must end with "ALL ... CHECKS PASSED" (it raises to roll back). Why: no test data left behind.
 - POC pages (`/poc-check*`) and test tables stay until removed or secured before commercial launch. Why: owner decision.
+
+## Listings (Phase 2 Gate 1)
+- `listings` follows the market-scoped pattern but `owner_id` may be NULL (= unclaimed, `is_claimed` is generated); owner changes (claims/transfers) are allowed only for privileged callers, never `authenticated`/`anon`. Why: PRD claims + ownership protection.
+- Inside SECURITY DEFINER triggers, identify the caller with `current_setting('role')`, not `current_user`. Why: definer functions report the owner as current_user.
+- Slugs are generated once from the full address (street, unit, city, state, ZIP), unique per market, and never from the title; browsers cannot change them. Why: stable `/l/:slug` URLs.
+- Pricing lives only in `listing_arrangements` rows (one per arrangement, own price/basis/billing period/terms); `per_sq_ft` only on Commercial. Mixed-use = Commercial + `is_mixed_use`. Why: independent terms per arrangement.
+- Lifecycle visibility comes from `listing_is_searchable()` (active only) and `listing_detail_visible()` (active/pending/leased/expired). Why: one source for search vs detail pages.
+- Public listing reads go through server code with the admin client, filtered by the hostname's market; browsers get no anon access. Why: strict market compartmentalization.
