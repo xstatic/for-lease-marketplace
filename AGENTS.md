@@ -29,14 +29,21 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-## Multi-market architecture (Phase 0)
+## Multi-market architecture
 - Market is resolved only on the server from `new URL(request.url).hostname` via `market_domains`; never from forwarded headers or client input. Why: hostname manipulation must not switch markets.
 - Unmapped hosts get 404; there is no default market. Why: avoids serving one market's content on an unknown address.
 - `markets`/`market_domains` are server-only (RLS on, no client policies), read with the admin client in `src/lib/market.server.ts`. Why: config should not be enumerable from browsers.
 - During the POC every response is `Cache-Control: private, no-store` + `X-Robots-Tag: noindex` (set in `src/start.ts`); robots.txt allows crawling so noindex is seen. Why: cache isolation and no indexing until launch.
-- Work is authorized stage by stage; do not build beyond the authorized POC stage.
+- Work is authorized phase by phase (Q72 sequence); do not build beyond the authorized phase. Why: owner approves each phase.
 - A sign-in session is bound to exactly one market at creation (`session_markets`, by session_id claim); `test_records`-style market data needs binding + active membership + owner match in RLS. Why: multi-market users must not cross markets.
 - Auth emails/links are generated server-side and sent through Resend from the market's `markets.email_from` (`no-reply@<market domain>`); links are single-use `email_actions` rows valid only on the issuing market's host. Why: regional sender and no cross-market link use.
-- Host redirects (www → root) come from `market_domains.redirect_to_host` and are a 301 in request middleware (`src/start.ts`), same path and query. Why: data-driven, no hard-coded hosts.
+- Each host has a `market_domains.role` (primary/redirect/reserved); redirect hosts 301 to the market's primary host (same path+query), reserved → 404, one primary per market. `redirect_to_host` is deprecated. Why: data-driven domain roles, no hard-coded hosts.
 - Market boundaries live in `markets.boundary` (PostGIS in the `extensions` schema); a security-definer trigger rejects out-of-boundary point writes in the database, and server code only maps that error to a message. Why: direct database writes must not bypass the boundary.
 - Per-host SEO (title, description, canonical, robots Sitemap line, sitemap.xml) is built from the request hostname and the `markets` row; noindex stays on every response during the POC. Why: one host never references another.
+- Market lifecycle (`markets.status`) is enforced in `src/start.ts` via pure rules in `src/lib/market-rules.ts`: Draft/Archived 404, Suspended 503, Prelaunch only for verified testers except sign-in paths, Live public. `is_active` is deprecated. Why: status changes need no code.
+- Prelaunch tester check reads the HttpOnly host-only `fl_at` cookie (set by sign-in/confirm server fns, re-synced on token refresh), verifies it with the auth server, requires a session bound to that market and a `master_admin` or `uat_tester` role. Why: SSR page requests carry no bearer token.
+- Roles live only in `user_roles` (checked with `has_role`); account type (renter/landlord/brokerage + landlord-only licensed flag) lives on `market_memberships` and grants no commercial entitlement. Why: PRD account architecture; entitlements come in later phases.
+- Sender is always `formatSender(markets.email_from_name, markets.email_from_address)`; never the internal project name. Why: market-specific sender name and address are mandatory.
+- New market-scoped tables: `market_id` + `owner_id` with defaults `current_market_id()`/`auth.uid()`, RLS `can_access_market_row(market_id, owner_id)`, `lock_market_and_owner()` update trigger, and `enforce_market_boundary('<geo column>')` for locations; add checks to `scripts/phase1/isolation.sql`. Why: one proven isolation pattern.
+- `scripts/phase1/isolation.sql` is the permanent database regression gate: run it with the database SQL tool; it must end with "ALL ... CHECKS PASSED" (it raises to roll back). Why: no test data left behind.
+- POC pages (`/poc-check*`) and test tables stay until removed or secured before commercial launch. Why: owner decision.
