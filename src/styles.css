@@ -167,6 +167,27 @@
   }
 }
 
-.hero-shade { background: linear-gradient(90deg, oklch(0.96 0.025 215 / 0.94), oklch(0.97 0.02 215 / 0.55) 46%, transparent 76%); }
-.dark .hero-shade { background: linear-gradient(90deg, oklch(0.96 0.025 215 / 0.94), oklch(0.97 0.02 215 / 0.55) 46%, transparent 76%); }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition-duration: 0s !important; } }
+.hero-shade {
+  background: linear-gradient(
+    90deg,
+    oklch(0.96 0.025 215 / 0.94),
+    oklch(0.97 0.02 215 / 0.55) 46%,
+    transparent 76%
+  );
+}
+.dark .hero-shade {
+  background: linear-gradient(
+    90deg,
+    oklch(0.96 0.025 215 / 0.94),
+    oklch(0.97 0.02 215 / 0.55) 46%,
+    transparent 76%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  * {
+    transition-duration: 0s !important;
+  }
+}

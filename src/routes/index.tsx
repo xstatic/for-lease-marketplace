@@ -29,13 +29,19 @@ export const Route = createFileRoute("/")({
     };
   },
   component: Index,
-  errorComponent: ({ error }) => <p className="p-8">Error: {error instanceof Error ? error.message : "unknown"}</p>,
+  errorComponent: ({ error }) => (
+    <p className="p-8">Error: {error instanceof Error ? error.message : "unknown"}</p>
+  ),
   notFoundComponent: UnknownHost,
 });
 
 function Index() {
   const data = Route.useLoaderData();
-  return data.homepage ? <DaytonaHomepage data={data.homepage} /> : <MarketPanel probe={data} label="home" />;
+  return data.homepage ? (
+    <DaytonaHomepage data={data.homepage} />
+  ) : (
+    <MarketPanel probe={data} label="home" />
+  );
 }
 
 function UnknownHost() {

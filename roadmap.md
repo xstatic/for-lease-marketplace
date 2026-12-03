@@ -15,7 +15,8 @@
 ## Phase 2 Gate 2 — Design system and Daytona homepage only
 - [x] Shared design tokens, typography, logo, property cards, homepage, truthful copy and attribution
 - [x] Market-scoped inventory read and Live-only directory without changing security or schema
-- [ ] Automated and desktop/mobile acceptance checks
+- [x] 23 automated tests and isolated desktop/mobile visual checks
+- [ ] Signed-in homepage end-to-end verification (test tool lacks session_id; needs owner regional sign-in)
 - [ ] Owner visual review (after implementation; no later gates authorized)
 
 ## Carried-forward items
