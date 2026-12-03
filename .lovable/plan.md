@@ -1,113 +1,135 @@
-# Phase 0 POC Plan: Two-Domain Multi-Market Validation
+# Phase 0 POC Plan (Revision 2): Two-Domain Multi-Market Validation
 
 Markets: daytonabeachforlease.com (DAB) and miamibeachforlease.com (MIA). One Lovable project, one app, one Lovable Cloud database.
 
-Labels used below: **[D]** documented platform capability, **[A]** assumption or empirical validation required.
+Labels: **[D]** documented capability. **[A]** assumption that must be proven by test. **[O]** owner decision.
 
-## Order of work (highest risk first)
+Scope restrictions are unchanged: synthetic data, test accounts, simple test pages only. No listing forms, search, maps UI, AI, Stripe, brokerage, ads, applications or full admin console.
+
+## Revised sequence: 3 stages, 2 go/no-go gates
 
 ```text
-Stage 1  Domains + hostname resolution + cache   (V1, V2, V4)   <- go/no-go gate
-Stage 2  Auth sessions + email per domain         (V5, V9)       <- go/no-go gate
-Stage 3  Market isolation in the database         (V6, V7)
-Stage 4  PostGIS boundaries                       (V8)
-Stage 5  Branding, SEO, sitemaps                  (V3, V10)
-Stage 6  Provision a third test market from data  (V11)
+Stage A  Domains, hostname resolution, cache, noindex      (V1 V2 V4 V10-noindex)   GATE 1
+Stage B  Session-bound market security + memberships       (V5 V6 V7)               GATE 2
+         + regional email (Resend spike, auth + app emails) (V9)
+Stage C  PostGIS boundaries, per-host SEO/sitemaps,         (V3 V8 V10 V11)
+         provisioning a third market from data
 ```
 
-Stages 1 and 2 decide whether one project can serve every market. If either fails, we stop and reassess before spending on the rest.
+Shared infrastructure across all stages: one `markets` and `market_domains` table, one hostname middleware, one diagnostic page per domain ("/__poc") showing resolved market, session, membership and test results, and one scripted test suite run against both domains. Stages B and C reuse it rather than building new interfaces.
+
+## 1. Secure active-market enforcement (V6, V7)
+
+Problem: membership alone cannot decide the active market for a user in both DAB and MIA, and the client cannot be trusted to say which one it is using.
+
+Approach: **bind each sign-in session to exactly one market, server-side, at the moment the session is created.**
+
+- Every Lovable Cloud access token carries a `session_id` claim identifying the sign-in session. [D for the underlying auth system; A that it is present and stable across token refresh on Lovable Cloud, tested first in Stage B.]
+- Table `session_markets (session_id, market_id, user_id, created_at)`. Only server code can write to it. Rows are insert-once and never updated, so a session cannot be moved to another market.
+- Sessions are created only through server functions served on a market's domain (password sign-in, and the server-side callback that completes magic-link and reset links). The server resolves the market from the request's own hostname, checks it against `market_domains`, checks the user has a membership there, then creates the session and writes the binding in the same step.
+- Row-level security on every market-owned table: allow the row only when its `market_id` equals the market bound to the caller's current `session_id`, and the caller holds a membership in that market. A token with no binding sees nothing.
+- Writes: `market_id` on insert is set by a database default from the session binding; any client-supplied value is rejected by a check. Updates that change `market_id` are blocked.
+
+Result: user B (member of both) gets two separate sessions, one per domain. Each token can only ever read or write its own market, even when used directly against the database API from any tool.
+
+What this does not rely on: client-supplied market IDs, request headers at database level, or membership alone.
+
+Limitations and unknowns:
+- [A] `session_id` claim availability and stability on Lovable Cloud. Fallback if absent: move all market data access behind server functions and revoke direct table access for signed-in users (database still enforces it through a server-only role). This is less flexible but still secure.
+- [A] The edge must route each custom domain correctly. The binding step trusts the hostname of the request URL the server received, never a forwarded header; Stage A tests confirm spoofed headers are ignored.
+- Sign-in methods that create sessions in the browser (social sign-in) are excluded from the POC; they would need the same server-side callback binding.
+
+Direct database API tests (scripted, using real tokens):
+1. B signs in on DAB, uses that token directly against the database API: reads DAB rows, gets zero MIA rows.
+2. Same token: insert with `market_id` = MIA → rejected.
+3. Same token: update a DAB row to MIA → rejected.
+4. Same token: read MIA row by known ID → zero rows.
+5. Same token: try to insert or change a `session_markets` row → rejected.
+6. B signs in on MIA: mirror of tests 1–4.
+7. Token refreshed: binding still applies.
+8. User A (DAB only) attempts to sign in on MIA → no session bound to MIA, zero private data.
+9. Token with no binding (created outside the server flow) → zero rows everywhere.
+Pass: all cases pass, 100%, with the suite kept in the repository.
+
+## 2. Regional email infrastructure (V9)
+
+[D] Lovable's managed email describes one sender domain per project; multiple regional sender domains are not documented. Per your direction, a shared neutral sender is **not** a fallback.
+
+Evaluation: **Resend**, with each market's sender domain verified in Resend (e.g. mail.daytonabeachforlease.com, mail.miamibeachforlease.com).
+
+- Transactional (app) emails: server code picks the sender, branding and link host from the market of the request. [D] Resend supports multiple verified sender domains per account; the number allowed depends on the Resend plan [A, confirm plan].
+- Authentication emails (sign-up confirmation, magic link, password reset): the built-in Cloud auth emails cannot be sent through Resend by us. Approach: these flows run through our server functions, which create the one-time auth link server-side and send it through Resend from the correct regional domain, with the link pointing to that domain's server callback (which also performs the session binding in section 1). [A, the main risk in this stage.]
+- The Lovable managed email domain is not set up, to avoid DNS conflicts with Resend on the same names.
+
+Tests per domain: sign-up, magic link, reset, and one app email.
+Pass: correct From domain, brand and link host; SPF/DKIM/DMARC pass in received headers; link completes on the originating domain only; a DAB link opened on MIA fails.
+
+If server-generated auth links prove unworkable on Cloud, that is a gate failure needing your decision, not an automatic fallback.
+
+Prerequisites: Resend account and plan, DNS records per sender domain, Resend API key stored as a project secret.
+
+## 3. Effort and credits
+
+Reassessed to **3 stages** sharing one diagnostic page and one test suite. Stage A is small; Stage B carries most of the work and risk; Stage C is mostly data and generated routes.
+
+Credits: build mode is billed by usage, so I can't give a reliable figure. Two kinds of cost:
+- Development credits: one-off, depending on number of iterations. Suggest setting a workspace usage limit for this project to cap spend, and stopping at each gate.
+- Ongoing infrastructure: Lovable Cloud and email usage. The POC's synthetic data and few test users should stay within or near the included monthly Cloud allowance. Resend has its own subscription.
+
+## 4. Cache validation (V4)
+
+Two separate tests:
+- **4a, isolation with caching off** (required for Gate 1): HTML sent with `Cache-Control: private, no-store`. 100 alternating requests across both domains, zero cross-market content.
+- **4b, hostname-aware caching** (informational): one public test page sent with `Cache-Control: public, s-maxage=60` and `Vary: Host`. Request both domains repeatedly and inspect cache response headers and content. [A] The platform does not document how its edge caches by hostname; this can be tested empirically, but a pass is evidence, not a guarantee.
+
+No-cache as production fallback: acceptable for correctness. Cost is higher server work and slower first byte under load, since every page is rendered on request. Listing pages are dynamic anyway; static assets (scripts, images) are still cached since they are identical across domains. Revisit before launch with real traffic.
+
+## 5. Domains (V1)
+
+- [D] Multiple custom domains can be connected to one project; unsetting Primary lets each serve at its own address. [A] No numeric limit is documented; capacity for 15+ domains is unverified. Stage A connects both POC domains plus a third test hostname and asks Lovable to confirm the ceiling before Stage B.
+- Allowed: http→https, and www→root of the same market. Prohibited and tested: any redirect from one market to another, or to the `.lovable.app` URL.
+- Not indexed during POC: every response sends `X-Robots-Tag: noindex, nofollow`, pages carry a noindex meta tag, robots.txt disallows all, sitemaps are generated but tested only by direct request. Pass: all three present on both domains. Production SEO checks (V10) verify per-host values with noindex still on.
+
+## 6. Entering a market without membership (V5)
+
+Minimum secure workflow:
+1. User signs in on MIA with an existing identity (shared across markets).
+2. Server finds no MIA membership: no session is bound to MIA's private data. The user sees only public pages plus a "Join Miami Beach For Lease" prompt.
+3. Joining requires an explicit action and a fresh confirmation by email sent from MIA's sender to the account address. Only after confirmation is the membership created, and a new MIA-bound session started.
+4. Nothing from DAB (profile details beyond email, saved items, listings, messages) is copied or shown in MIA.
+
+Pass: tests confirm that signing in without membership gives zero private rows in that market, and that joining creates an empty MIA account space.
+
+[O] Whether joining should also require admin approval for some roles (e.g. landlords) is a production decision, not needed for the POC.
 
 ## Manual prerequisites (owner)
 
-1. A paid Lovable plan with custom domains, and DNS access for both domains.
-2. Connect both root domains in Project Settings → Domains, and clear Primary so neither redirects.
-3. Publish the app (custom domains serve only the published build).
-4. Email: set up a sender subdomain per domain (for example notify.daytonabeachforlease.com) in More → Emails, plus NS records at the DNS provider.
-5. Approve Lovable Cloud being enabled at the start of Stage 2.
-6. Create a hidden third test hostname for Stage 6 (a subdomain of an owned domain is fine).
-
-## Validations
-
-### V1. Multiple root domains, no redirect
-- Approach: connect both domains to the one project with no Primary set. [D] Unsetting Primary lets every domain serve the app at its own address.
-- Minimum build: a page that prints the request hostname.
-- Test: request http and https on the root and `www` of both domains, and the `.lovable.app` URL.
-- Pass: each returns 200 on its own host with a valid certificate and no 3xx to the other domain. `www` redirects only to its own root.
-- Open: [A] how many custom domains one project can hold (need 15+). Confirm before Stage 2.
-
-### V2. Server-side hostname → market resolution
-- Approach: a `markets` table plus `market_domains` (hostname → market). Request middleware reads the Host header, looks up the market and puts it in request context. Unknown host returns a neutral 404, never a default market.
-- Test: hit both domains, an unknown host via the `.lovable.app` URL, and a spoofed `X-Forwarded-Host`.
-- Pass: correct market on every request with JavaScript disabled. Unknown host gives 404. Spoofed headers do not change the market. [A] Which header the edge actually trusts must be confirmed.
-
-### V4. CDN and cache isolation
-- Approach: no shared caching by default. Every HTML response sends `Cache-Control: private, no-store` during the POC, or `Vary: Host` if caching is enabled later.
-- Test: load DAB, then MIA, 50 times each from a script, alternating, and through the cache. Compare market markers in the HTML.
-- Pass: zero cross-domain markers across 100 requests. Header audit matches policy.
-- Open: [A] the platform does not document whether edge caching is keyed by hostname. This is the main reason caching stays off for now.
-
-### V5. Shared identity, separate regional sessions, market memberships
-- Approach: one Lovable Cloud user table. Sessions live per browser origin, so signing in on DAB does not sign in on MIA. A `market_memberships` table (user, market, role) controls access. Signing in on a market where the user has no membership is allowed, but they get no access until they join.
-- Test: test user A joins DAB only. Test user B joins both.
-- Pass: A signed in on DAB is signed out on MIA. A signing in on MIA sees no DAB data. B has separate sessions on each and sees only that market's data on each.
-- Open: [A] sign-in redirect allow-list for several root domains on Cloud. [A] Whether password reset links return to the domain that started them.
-
-### V9. Region-specific auth email
-- Approach: managed auth email templates. The template picks the brand name, colors and link host from the market of the domain that started the request.
-- Test: sign up, magic link and password reset from each domain.
-- Pass: each email shows the right brand, and its link lands on the originating domain.
-- Open, highest risk in this stage: [A] the docs describe one sender domain per project. Different sender addresses per market (noreply@daytona… vs noreply@miami…) may not be supported. Fallback: one neutral sender with per-market display name and branding. **This needs your decision if it fails.**
-
-### V6. Server and database market isolation
-- Approach: every market-owned table has `market_id`. Row-level security allows reads and writes only where the caller is a member of that market and the request's market matches. Server functions take the market from the hostname, never from the client.
-- Minimum build: synthetic `properties` table, 10 rows per market, a list page and a create/edit form with one or two fields.
-- Test: with user A on DAB, try to read, edit and insert MIA rows by changing IDs, request bodies and the `market_id` field, and by calling the database API directly with A's token.
-- Pass: every cross-market attempt is denied or returns zero rows. An automated test suite of at least 12 cases passes.
-
-### V7. Users in multiple markets
-- Test: user B creates a property on DAB, then tries to move it to MIA or read it from the MIA domain.
-- Pass: B sees DAB rows only on DAB and MIA rows only on MIA. No record changes market through a normal request.
-- Decision noted: membership-aware but domain-bound. Having both memberships never merges the views.
-
-### V8. PostGIS boundary enforcement
-- Approach: [D] PostGIS on Cloud, installed in the `extensions` schema. `market_boundaries` stores a polygon per market. A database check rejects any property whose point falls outside its market's boundary.
-- Test: 5 points inside and 5 outside each boundary, plus edge points. Then edit a boundary and re-test.
-- Pass: 100% correct accept and reject results. A boundary change takes effect without code changes.
-- Open: boundary source data (county or city shapes). Simple hand-drawn polygons are enough for the POC.
-
-### V3 and V10. Branding, SEO, sitemaps
-- Approach: brand name, colors, logo text, page title, description and canonical host come from the `markets` row. `/robots.txt` and `/sitemap.xml` are generated per host.
-- Pass, with JavaScript disabled: each domain's HTML has its own title, description and canonical URL. robots.txt points to its own sitemap. Sitemaps list only that market's synthetic listings on its own host. No cross-domain canonicals.
-
-### V11. Provisioning a market from data
-- Approach: inserting rows into `markets`, `market_domains`, `market_boundaries` and branding brings a third market online.
-- Pass: the third test hostname serves its own branding, isolation and sitemap with zero code changes and no redeploy. Only DNS, domain connection and email setup are manual.
-
-## Costs and limits (estimated, to confirm)
-- Lovable: paid plan for custom domains. Cloud and AI usage is billed by usage. The POC should stay within small usage.
-- Domains: already owned. No extra registrar cost.
-- Email: managed sending is included with the plan's allowances. No third-party provider.
-- No map, payment, AI or inventory data services in the POC.
-- Effort: about 6 stages, each roughly one to three working sessions.
+1. Paid Lovable plan; DNS access to both domains; connect both domains, no Primary; publish.
+2. Resend account on a plan allowing multiple domains; DNS records for both sender subdomains.
+3. A third test hostname for provisioning test.
+4. Approve enabling Lovable Cloud at the start of Stage A.
+5. Optional: a project usage limit to cap development credits.
 
 ## Hard-to-reverse decisions
-1. One project and one database for all markets, isolated by `market_id` plus row-level security.
-2. Market resolved only from the hostname on the server.
-3. One user identity with per-market memberships, and sessions kept separate per domain.
-4. Caching policy: off or keyed by host.
-5. Geography stored as PostGIS polygons and points.
-6. Email sender strategy: per-domain or a shared neutral sender.
 
-## Kept for production if the POC passes
-Markets, domains, boundaries and memberships tables, hostname middleware, row-level security patterns, the isolation test suite and per-host SEO routes. Test pages and synthetic data are thrown away.
+1. One project and one database, isolated by `market_id` plus row-level security.
+2. Session bound to a single market at creation; one identity, per-market memberships.
+3. Market resolved only from the request's hostname on the server.
+4. Auth emails generated and sent by our server through Resend instead of built-in Cloud emails.
+5. Cache policy (off or keyed by host).
+6. Geography stored as PostGIS polygons and points.
 
 ## Decisions needed from you
-1. Approve this stage order and the go/no-go gates after Stages 1 and 2.
-2. If separate sender addresses per market are not supported, is a shared neutral sender with per-market branding acceptable?
-3. Is signing in on a market where you have no membership acceptable, with no access until joined, or should it be blocked?
-4. Which hostname to use for the third test market.
+
+1. Approve the 3-stage sequence and the two gates.
+2. Approve Resend for both auth and app emails in the POC, and the Resend plan/account to use.
+3. Confirm that social sign-in is out of POC scope.
+4. Name the third test hostname.
 
 ## Technical details
-- Stack: TanStack Start on Lovable hosting, Lovable Cloud (Postgres, Auth, row-level security, PostGIS).
-- Tables: markets, market_domains, market_boundaries, market_memberships, properties (synthetic). Roles in a separate roles table, never on profiles.
-- Isolation tests: run against the database with real user tokens, kept in the repository.
+
+- Stack: TanStack Start on Lovable hosting, Lovable Cloud (Postgres, Auth, RLS, PostGIS in `extensions` schema).
+- Tables: markets, market_domains, market_boundaries, market_memberships, session_markets, user_roles (separate table), properties (synthetic).
+- RLS helper: a security-definer function returning the market bound to `auth.jwt()->>'session_id'`; policies are `to authenticated`.
+- Session creation and auth-link generation run in server functions using the server-only admin client.
+- Test suite: scripted calls to the database API and both domains with real tokens, kept in the repository.
