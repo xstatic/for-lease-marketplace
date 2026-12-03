@@ -65,6 +65,283 @@ export type Database = {
           },
         ]
       }
+      listing_arrangements: {
+        Row: {
+          arrangement_type: string
+          available_from: string | null
+          billing_period: Database["public"]["Enums"]["billing_period"]
+          created_at: string
+          id: string
+          is_active: boolean
+          lease_structure: string | null
+          listing_id: string
+          market_id: string
+          max_term_months: number | null
+          min_term_months: number | null
+          price_amount: number
+          price_basis: Database["public"]["Enums"]["price_basis"]
+          security_deposit: number | null
+          sort_order: number
+          terms: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          arrangement_type: string
+          available_from?: string | null
+          billing_period: Database["public"]["Enums"]["billing_period"]
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          lease_structure?: string | null
+          listing_id: string
+          market_id: string
+          max_term_months?: number | null
+          min_term_months?: number | null
+          price_amount: number
+          price_basis?: Database["public"]["Enums"]["price_basis"]
+          security_deposit?: number | null
+          sort_order?: number
+          terms?: NonNullable<Json>
+        }
+        Update: {
+          arrangement_type?: string
+          available_from?: string | null
+          billing_period?: Database["public"]["Enums"]["billing_period"]
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          lease_structure?: string | null
+          listing_id?: string
+          market_id?: string
+          max_term_months?: number | null
+          min_term_months?: number | null
+          price_amount?: number
+          price_basis?: Database["public"]["Enums"]["price_basis"]
+          security_deposit?: number | null
+          sort_order?: number
+          terms?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_arrangements_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listing_arrangements_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listing_inquiries: {
+        Row: {
+          created_at: string
+          id: string
+          listing_id: string
+          market_id: string
+          message: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          listing_id: string
+          market_id?: string
+          message: string
+          owner_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          listing_id?: string
+          market_id?: string
+          message?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_inquiries_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listing_inquiries_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listing_media: {
+        Row: {
+          caption: string | null
+          created_at: string
+          id: string
+          is_cover: boolean
+          listing_id: string
+          market_id: string
+          sort_order: number
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string | null
+          created_at?: string
+          id?: string
+          is_cover?: boolean
+          listing_id: string
+          market_id: string
+          sort_order?: number
+          storage_path: string
+        }
+        Update: {
+          caption?: string | null
+          created_at?: string
+          id?: string
+          is_cover?: boolean
+          listing_id?: string
+          market_id?: string
+          sort_order?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_media_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listing_media_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listings: {
+        Row: {
+          attributes: NonNullable<Json>
+          bathrooms: number | null
+          bedrooms: number | null
+          category: Database["public"]["Enums"]["listing_category"]
+          city: string
+          created_at: string
+          description: string | null
+          expires_at: string | null
+          id: string
+          is_claimed: boolean | null
+          is_featured: boolean
+          is_mixed_use: boolean
+          is_test_inventory: boolean
+          location: unknown
+          market_id: string
+          node_type: Database["public"]["Enums"]["listing_node_type"]
+          owner_id: string | null
+          parent_id: string | null
+          postal_code: string
+          property_type: string | null
+          published_at: string | null
+          slug: string
+          square_feet: number | null
+          state: string
+          status: Database["public"]["Enums"]["listing_status"]
+          street_address: string
+          title: string | null
+          unit: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attributes?: NonNullable<Json>
+          bathrooms?: number | null
+          bedrooms?: number | null
+          category: Database["public"]["Enums"]["listing_category"]
+          city: string
+          created_at?: string
+          description?: string | null
+          expires_at?: string | null
+          id?: string
+          is_claimed?: never
+          is_featured?: boolean
+          is_mixed_use?: boolean
+          is_test_inventory?: boolean
+          location: unknown
+          market_id?: string
+          node_type?: Database["public"]["Enums"]["listing_node_type"]
+          owner_id?: string | null
+          parent_id?: string | null
+          postal_code: string
+          property_type?: string | null
+          published_at?: string | null
+          slug: string
+          square_feet?: number | null
+          state: string
+          status?: Database["public"]["Enums"]["listing_status"]
+          street_address: string
+          title?: string | null
+          unit?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attributes?: NonNullable<Json>
+          bathrooms?: number | null
+          bedrooms?: number | null
+          category?: Database["public"]["Enums"]["listing_category"]
+          city?: string
+          created_at?: string
+          description?: string | null
+          expires_at?: string | null
+          id?: string
+          is_claimed?: never
+          is_featured?: boolean
+          is_mixed_use?: boolean
+          is_test_inventory?: boolean
+          location?: unknown
+          market_id?: string
+          node_type?: Database["public"]["Enums"]["listing_node_type"]
+          owner_id?: string | null
+          parent_id?: string | null
+          postal_code?: string
+          property_type?: string | null
+          published_at?: string | null
+          slug?: string
+          square_feet?: number | null
+          state?: string
+          status?: Database["public"]["Enums"]["listing_status"]
+          street_address?: string
+          title?: string | null
+          unit?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listings_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listings_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       market_domains: {
         Row: {
           created_at: string
@@ -414,6 +691,25 @@ export type Database = {
         }
         Returns: boolean
       }
+      listing_address_slug: {
+        Args: {
+          _city: string
+          _state: string
+          _street: string
+          _unit: string
+          _zip: string
+        }
+        Returns: string
+      }
+      listing_detail_visible: {
+        Args: { _s: Database["public"]["Enums"]["listing_status"] }
+        Returns: boolean
+      }
+      listing_is_searchable: {
+        Args: { _s: Database["public"]["Enums"]["listing_status"] }
+        Returns: boolean
+      }
+      owns_listing: { Args: { _listing: string }; Returns: boolean }
       test_points_within: {
         Args: { _lat: number; _lng: number; _meters: number }
         Returns: {
@@ -426,8 +722,20 @@ export type Database = {
     Enums: {
       account_type: "renter" | "landlord" | "brokerage"
       app_role: "master_admin" | "uat_tester"
+      billing_period: "night" | "week" | "month" | "year"
       domain_role: "primary" | "redirect" | "reserved"
+      listing_category: "residential" | "commercial"
+      listing_node_type: "standalone" | "complex" | "building" | "space"
+      listing_status:
+        | "draft"
+        | "active"
+        | "pending"
+        | "leased"
+        | "expired"
+        | "inactive"
+        | "archived"
       market_status: "draft" | "prelaunch" | "live" | "suspended" | "archived"
+      price_basis: "total" | "per_sq_ft"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -557,8 +865,21 @@ export const Constants = {
     Enums: {
       account_type: ["renter", "landlord", "brokerage"],
       app_role: ["master_admin", "uat_tester"],
+      billing_period: ["night", "week", "month", "year"],
       domain_role: ["primary", "redirect", "reserved"],
+      listing_category: ["residential", "commercial"],
+      listing_node_type: ["standalone", "complex", "building", "space"],
+      listing_status: [
+        "draft",
+        "active",
+        "pending",
+        "leased",
+        "expired",
+        "inactive",
+        "archived",
+      ],
       market_status: ["draft", "prelaunch", "live", "suspended", "archived"],
+      price_basis: ["total", "per_sq_ft"],
     },
   },
 } as const

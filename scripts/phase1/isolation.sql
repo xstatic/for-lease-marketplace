@@ -1,12 +1,13 @@
--- Phase 1 permanent isolation suite.
--- One DO block that always ends by raising: "ALL 10 CHECKS PASSED" (or "FAIL n: ...").
+-- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
+-- One DO block that always ends by raising: "ALL 22 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
 DECLARE
   dab uuid := (SELECT id FROM public.markets WHERE slug='dab');
   mia uuid := (SELECT id FROM public.markets WHERE slug='mia');
-  u1 uuid := gen_random_uuid(); u2 uuid := gen_random_uuid();
+  u1 uuid := gen_random_uuid(); u2 uuid := gen_random_uuid(); u3 uuid := gen_random_uuid(); s3 uuid := gen_random_uuid();
+  lid uuid; uid uuid; cid uuid; msid uuid;
   s1 uuid := gen_random_uuid(); s2 uuid := gen_random_uuid(); s1m uuid := gen_random_uuid();
   n int;
 BEGIN
@@ -83,5 +84,132 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.markets WHERE status NOT IN ('draft','archived') AND (email_from_name IS NULL OR email_from_address IS NULL)) THEN
     RAISE EXCEPTION 'FAIL 10: servable market without sender identity'; END IF;
 
-  RAISE EXCEPTION 'ALL 10 CHECKS PASSED (rolled back, no data kept)';
+  -- ===== Phase 2 Gate 1: listings =====
+  RESET ROLE;
+  INSERT INTO public.market_memberships (user_id, market_id, account_type) VALUES (u3, dab, 'landlord');
+  INSERT INTO public.session_markets (session_id, user_id, market_id) VALUES (s3, u3, dab);
+  SELECT id INTO uid FROM public.listings WHERE market_id = dab AND owner_id IS NULL AND status = 'active' LIMIT 1;
+  SELECT id INTO msid FROM public.listings WHERE market_id = mia LIMIT 1;
+
+  -- 11. owner creates a listing in bound market; slug comes from full address, not title
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u3,'role','authenticated','session_id',s3)::text, true);
+  SET LOCAL ROLE authenticated;
+  INSERT INTO public.listings (category, status, title, street_address, unit, city, state, postal_code, slug, location)
+    VALUES ('residential','active','Totally Different Title','12 Test St','4B','Daytona Beach','FL','32118','', 'SRID=4326;POINT(-81.02 29.21)') RETURNING id INTO lid;
+  IF (SELECT slug FROM public.listings WHERE id = lid) <> '12-test-st-unit-4b-daytona-beach-fl-32118'
+     OR NOT (SELECT is_claimed FROM public.listings WHERE id = lid) THEN RAISE EXCEPTION 'FAIL 11: slug/claim state wrong'; END IF;
+  IF (SELECT count(*) FROM public.listings) <> 1 THEN RAISE EXCEPTION 'FAIL 11b: owner sees other listings'; END IF;
+
+  -- 12. forged market and market change rejected
+  BEGIN
+    INSERT INTO public.listings (market_id, category, street_address, city, state, postal_code, slug, location)
+      VALUES (mia, 'residential','1 Forged Ave','Miami Beach','FL','33139','', 'SRID=4326;POINT(-80.13 25.79)');
+    RAISE EXCEPTION 'FAIL 12a: forged market listing accepted';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  BEGIN
+    UPDATE public.listings SET market_id = mia WHERE id = lid;
+    RAISE EXCEPTION 'FAIL 12b: listing market change accepted';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+
+  -- 13. owner cannot reassign ownership or slug
+  BEGIN
+    UPDATE public.listings SET owner_id = u2 WHERE id = lid;
+    RAISE EXCEPTION 'FAIL 13a: self-service ownership transfer accepted';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  BEGIN
+    UPDATE public.listings SET slug = 'other-slug' WHERE id = lid;
+    RAISE EXCEPTION 'FAIL 13b: slug change accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- 14. per-SF pricing only on commercial; arrangements are independent rows
+  BEGIN
+    INSERT INTO public.listing_arrangements (listing_id, arrangement_type, price_amount, price_basis, billing_period) VALUES (lid, 'annual', 2, 'per_sq_ft', 'year');
+    RAISE EXCEPTION 'FAIL 14a: per-SF on residential accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO public.listing_arrangements (listing_id, arrangement_type, price_amount, billing_period, min_term_months) VALUES
+    (lid, 'annual', 2000, 'month', 12), (lid, 'seasonal', 3500, 'month', 3);
+  IF (SELECT count(DISTINCT price_amount) FROM public.listing_arrangements WHERE listing_id = lid) <> 2 THEN RAISE EXCEPTION 'FAIL 14b: independent arrangements'; END IF;
+  BEGIN
+    INSERT INTO public.listing_arrangements (listing_id, market_id, arrangement_type, price_amount, billing_period) VALUES (lid, mia, 'annual', 1, 'month');
+    RAISE EXCEPTION 'FAIL 14c: arrangement market mismatch accepted';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+
+  -- 15. cannot touch another owner's listing or its arrangements
+  BEGIN
+    INSERT INTO public.listing_arrangements (listing_id, arrangement_type, price_amount, billing_period) VALUES (uid, 'annual', 1, 'month');
+    RAISE EXCEPTION 'FAIL 15a: arrangement on someone else''s listing';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u2,'role','authenticated','session_id',s2)::text, true);
+  IF (SELECT count(*) FROM public.listings) <> 0 OR (SELECT count(*) FROM public.listing_arrangements) <> 0 THEN RAISE EXCEPTION 'FAIL 15b: cross-owner listing read'; END IF;
+  UPDATE public.listings SET title = 'x' WHERE id = lid; GET DIAGNOSTICS n = ROW_COUNT; IF n <> 0 THEN RAISE EXCEPTION 'FAIL 15c: cross-owner update'; END IF;
+  DELETE FROM public.listings WHERE id = lid; GET DIAGNOSTICS n = ROW_COUNT; IF n <> 0 THEN RAISE EXCEPTION 'FAIL 15d: cross-owner delete'; END IF;
+
+  -- 16. inquiries: claimed active listing accepted, unclaimed refused, private to sender + listing owner
+  INSERT INTO public.listing_inquiries (listing_id, message) VALUES (lid, 'hello');
+  BEGIN
+    INSERT INTO public.listing_inquiries (listing_id, message) VALUES (uid, 'hello');
+    RAISE EXCEPTION 'FAIL 16a: inquiry on unclaimed listing accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO public.listing_inquiries (listing_id, message) VALUES (msid, 'hello');
+    RAISE EXCEPTION 'FAIL 16b: cross-market inquiry accepted';
+  EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u3,'role','authenticated','session_id',s3)::text, true);
+  IF (SELECT count(*) FROM public.listing_inquiries) <> 1 THEN RAISE EXCEPTION 'FAIL 16c: listing owner cannot read inquiry'; END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u1,'role','authenticated','session_id',s1m)::text, true);
+  IF (SELECT count(*) FROM public.listing_inquiries) <> 0 THEN RAISE EXCEPTION 'FAIL 16d: inquiry visible to others'; END IF;
+
+  -- 17. anonymous browsers have no direct listing access
+  RESET ROLE;
+  SET LOCAL ROLE anon;
+  BEGIN IF (SELECT count(*) FROM public.listings) > 0 THEN RAISE EXCEPTION 'FAIL 17: anon reads listings'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
+
+  -- 18. authorized (privileged) claim and transfer
+  UPDATE public.listings SET owner_id = u3 WHERE id = uid;
+  IF NOT (SELECT is_claimed FROM public.listings WHERE id = uid) THEN RAISE EXCEPTION 'FAIL 18a: claim failed'; END IF;
+  UPDATE public.listings SET owner_id = u2 WHERE id = uid;
+  IF (SELECT owner_id FROM public.listings WHERE id = uid) <> u2 THEN RAISE EXCEPTION 'FAIL 18b: transfer failed'; END IF;
+  BEGIN
+    UPDATE public.listings SET market_id = mia WHERE id = uid;
+    RAISE EXCEPTION 'FAIL 18c: privileged market change accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- 19. boundary enforced for privileged listing writes
+  BEGIN
+    INSERT INTO public.listings (market_id, category, street_address, city, state, postal_code, slug, location)
+      VALUES (dab, 'residential','1 Outside Rd','Daytona Beach','FL','32118','', 'SRID=4326;POINT(-80.13 25.79)');
+    RAISE EXCEPTION 'FAIL 19: out-of-boundary listing accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- 20. categories: mixed-use must be Commercial
+  BEGIN
+    INSERT INTO public.listings (market_id, category, is_mixed_use, street_address, city, state, postal_code, slug, location)
+      VALUES (dab, 'residential', true, '2 Mixed St','Daytona Beach','FL','32118','', 'SRID=4326;POINT(-81.02 29.21)');
+    RAISE EXCEPTION 'FAIL 20: residential mixed-use accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- 21. hierarchy: space needs a building/complex parent in the same market
+  BEGIN
+    INSERT INTO public.listings (market_id, node_type, category, street_address, city, state, postal_code, slug, location)
+      VALUES (dab, 'space', 'commercial', '3 Orphan St','Daytona Beach','FL','32118','', 'SRID=4326;POINT(-81.02 29.21)');
+    RAISE EXCEPTION 'FAIL 21a: orphan space accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  SELECT id INTO cid FROM public.listings WHERE market_id = dab AND node_type = 'complex' LIMIT 1;
+  BEGIN
+    INSERT INTO public.listings (market_id, parent_id, node_type, category, street_address, city, state, postal_code, slug, location)
+      VALUES (mia, cid, 'space', 'commercial', '4 Cross St','Miami Beach','FL','33139','', 'SRID=4326;POINT(-80.13 25.79)');
+    RAISE EXCEPTION 'FAIL 21b: cross-market parent accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- 22. lifecycle rules and fictional inventory in both markets
+  IF NOT public.listing_is_searchable('active') OR public.listing_is_searchable('expired') OR public.listing_is_searchable('leased')
+     OR NOT public.listing_detail_visible('expired') OR NOT public.listing_detail_visible('leased') OR public.listing_detail_visible('draft') THEN
+    RAISE EXCEPTION 'FAIL 22a: lifecycle visibility rules'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.listings WHERE market_id = dab AND is_test_inventory AND status = 'active' AND owner_id IS NULL)
+     OR NOT EXISTS (SELECT 1 FROM public.listings WHERE market_id = mia AND is_test_inventory AND status = 'active') THEN
+    RAISE EXCEPTION 'FAIL 22b: fictional inventory missing'; END IF;
+
+  RAISE EXCEPTION 'ALL 22 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;
