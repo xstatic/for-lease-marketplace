@@ -5,3 +5,4 @@
 - [x] C3 database boundary checks passed (pre-publish)
 - [ ] Owner: republish → then C1, C2, C4, C5 live checks
 - [ ] Gate 3 report
+- Gate 3: sender display name must be market-specific on all consumer emails (platform default reset email shows 'For Lease Marketplace') — report finding
