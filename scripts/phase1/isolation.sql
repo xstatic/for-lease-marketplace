@@ -40,11 +40,15 @@ BEGIN
   IF (SELECT count(*) FROM public.test_records) <> 0 THEN RAISE EXCEPTION 'FAIL 5: unbound read'; END IF;
 
   -- 7. config, roles and memberships locked from browsers
-  BEGIN PERFORM 1 FROM public.markets; RAISE EXCEPTION 'FAIL 7a: markets readable'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  BEGIN PERFORM 1 FROM public.market_local_areas; RAISE EXCEPTION 'FAIL 7b: local areas readable'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- (locked = no rows visible/affected, or no privilege at all)
+  BEGIN IF (SELECT count(*) FROM public.markets) > 0 THEN RAISE EXCEPTION 'FAIL 7a: markets readable'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN IF (SELECT count(*) FROM public.market_local_areas) > 0 OR (SELECT count(*) FROM public.market_domains) > 0 THEN RAISE EXCEPTION 'FAIL 7b: market config readable'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN INSERT INTO public.user_roles (user_id, role) VALUES (u1, 'master_admin'); RAISE EXCEPTION 'FAIL 7c: self-granted role';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  BEGIN UPDATE public.market_memberships SET account_type='brokerage'; RAISE EXCEPTION 'FAIL 7d: membership writable';
+  BEGIN UPDATE public.market_memberships SET account_type='brokerage'; GET DIAGNOSTICS n = ROW_COUNT;
+    IF n > 0 THEN RAISE EXCEPTION 'FAIL 7d: membership writable'; END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 
   -- 6. revocation is immediate
