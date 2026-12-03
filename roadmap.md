@@ -4,8 +4,8 @@
 - [x] Reusable isolation helpers and boundary trigger; permanent isolation suite (10/10 passed)
 - [x] Permanent regional sign-in pages (/account, /auth/confirm)
 - [x] UAT Tester granted to the 3 Gmail test accounts
-- [ ] Master Admin for admin@forleasemanager.com — waits on that account being created and confirmed
-- [ ] Live UAT on both domains — waits on owner publishing
+- [x] Master Admin granted to admin@forleasemanager.com
+- [x] Live UAT: Prelaunch gate, redirects, Suspended status, noindex verified on both domains
 
 ## Pre-launch items (not Phase 1)
 - Resolve platform default recovery email (U3) and validate a real platform recovery session
