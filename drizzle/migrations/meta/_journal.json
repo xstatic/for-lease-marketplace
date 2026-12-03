@@ -43,6 +43,13 @@
       "when": 1796319320740,
       "tag": "0005_phase2_gate1_listings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796325394467,
+      "tag": "0006_listings_caller_role_fix",
+      "breakpoints": true
     }
   ]
 }
