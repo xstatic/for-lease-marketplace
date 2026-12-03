@@ -11,3 +11,14 @@
 - Resolve platform default recovery email (U3) and validate a real platform recovery session
 - Remove or secure public POC diagnostic pages
 - Full new-market provisioning test; max custom-domain capacity; cache isolation if caching is enabled
+
+## Phase 2 Gate 2 — Design system and Daytona homepage only
+- [x] Shared design tokens, typography, logo, property cards, homepage, truthful copy and attribution
+- [x] Market-scoped inventory read and Live-only directory without changing security or schema
+- [ ] Automated and desktop/mobile acceptance checks
+- [ ] Owner visual review (after implementation; no later gates authorized)
+
+## Carried-forward items
+- Pending detail eligibility must require previous publication and PRD eligibility; address corrections must remain available to Master Admin when editing is developed
+- Actual listing editing geographic validation; no temporary interface
+- Authorized real imagery and geographic boundaries before launch; current inventory/images and boundaries are test-only

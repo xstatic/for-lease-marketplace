@@ -30,6 +30,12 @@
  */
 
 @theme inline {
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Libre Caslon Text", Georgia, serif;
+  --color-marine: var(--marine);
+  --color-coastal: var(--coastal);
+  --shadow-property: var(--shadow-property-value);
+  --shadow-search: var(--shadow-search-value);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -73,26 +79,30 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
+  --marine: oklch(0.27 0.065 225);
+  --coastal: oklch(0.95 0.026 210);
+  --shadow-property-value: 0 2px 7px oklch(0.2 0.025 230 / 0.06);
+  --shadow-search-value: 0 8px 28px oklch(0.2 0.025 230 / 0.13);
   --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.21 0.038 240);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
+  --primary: oklch(0.42 0.084 175);
   --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
+  --secondary: oklch(0.97 0.012 85);
   --secondary-foreground: oklch(0.208 0.042 265.755);
   --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
+  --muted-foreground: oklch(0.47 0.026 240);
   --accent: oklch(0.968 0.007 247.896);
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
+  --border: oklch(0.9 0.009 85);
+  --input: oklch(0.9 0.009 85);
+  --ring: oklch(0.5 0.084 175);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -109,6 +119,8 @@
 }
 
 .dark {
+  --marine: oklch(0.27 0.065 225);
+  --coastal: oklch(0.25 0.025 210);
   color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
@@ -154,3 +166,7 @@
     color: var(--color-foreground);
   }
 }
+
+.hero-shade { background: linear-gradient(90deg, oklch(0.96 0.025 215 / 0.94), oklch(0.97 0.02 215 / 0.55) 46%, transparent 76%); }
+.dark .hero-shade { background: linear-gradient(90deg, oklch(0.96 0.025 215 / 0.94), oklch(0.97 0.02 215 / 0.55) 46%, transparent 76%); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition-duration: 0s !important; } }
