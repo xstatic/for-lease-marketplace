@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      email_actions: {
+        Row: {
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          kind: string
+          market_id: string
+          token_hash: string | null
+          used_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          kind: string
+          market_id: string
+          token_hash?: string | null
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          market_id?: string
+          token_hash?: string | null
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_actions_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       market_domains: {
         Row: {
           created_at: string
@@ -41,11 +86,42 @@ export type Database = {
           },
         ]
       }
+      market_memberships: {
+        Row: {
+          joined_at: string
+          market_id: string
+          revoked_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_at?: string
+          market_id: string
+          revoked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          joined_at?: string
+          market_id?: string
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_memberships_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       markets: {
         Row: {
           brand_color: string
           created_at: string
           display_name: string
+          email_from: string | null
           id: string
           is_active: boolean
           slug: string
@@ -55,6 +131,7 @@ export type Database = {
           brand_color?: string
           created_at?: string
           display_name: string
+          email_from?: string | null
           id?: string
           is_active?: boolean
           slug: string
@@ -63,18 +140,86 @@ export type Database = {
           brand_color?: string
           created_at?: string
           display_name?: string
+          email_from?: string | null
           id?: string
           is_active?: boolean
           slug?: string
         }
         Relationships: []
       }
+      session_markets: {
+        Row: {
+          created_at: string
+          market_id: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          market_id: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          market_id?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_markets_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_records: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          market_id: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          market_id?: string
+          owner_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          market_id?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_records_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      current_market_id: { Args: Record<PropertyKey, never>; Returns: string }
+      has_active_membership: {
+        Args: { _market: string; _user: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

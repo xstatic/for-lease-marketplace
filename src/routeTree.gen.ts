@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as PocCheckIndexRouteImport } from './routes/poc-check.index'
+import { Route as PocCheckAccountRouteImport } from './routes/poc-check.account'
 import { Route as PocCheckCacheTestRouteImport } from './routes/poc-check.cache-test'
+import { Route as PocCheckConfirmRouteImport } from './routes/poc-check.confirm'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,43 +31,80 @@ const PocCheckIndexRoute = PocCheckIndexRouteImport.update({
   path: '/poc-check/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PocCheckAccountRoute = PocCheckAccountRouteImport.update({
+  id: '/poc-check/account',
+  path: '/poc-check/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PocCheckCacheTestRoute = PocCheckCacheTestRouteImport.update({
   id: '/poc-check/cache-test',
   path: '/poc-check/cache-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PocCheckConfirmRoute = PocCheckConfirmRouteImport.update({
+  id: '/poc-check/confirm',
+  path: '/poc-check/confirm',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
+  '/poc-check/confirm': typeof PocCheckConfirmRoute
   '/poc-check/': typeof PocCheckIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
+  '/poc-check/confirm': typeof PocCheckConfirmRoute
   '/poc-check': typeof PocCheckIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
+  '/poc-check/confirm': typeof PocCheckConfirmRoute
   '/poc-check/': typeof PocCheckIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/robots.txt' | '/poc-check/cache-test' | '/poc-check/'
+  fullPaths:
+    | '/'
+    | '/robots.txt'
+    | '/poc-check/account'
+    | '/poc-check/cache-test'
+    | '/poc-check/confirm'
+    | '/poc-check/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/robots.txt' | '/poc-check/cache-test' | '/poc-check'
-  id: '__root__' | '/' | '/robots.txt' | '/poc-check/cache-test' | '/poc-check/'
+  to:
+    | '/'
+    | '/robots.txt'
+    | '/poc-check/account'
+    | '/poc-check/cache-test'
+    | '/poc-check/confirm'
+    | '/poc-check'
+  id:
+    | '__root__'
+    | '/'
+    | '/robots.txt'
+    | '/poc-check/account'
+    | '/poc-check/cache-test'
+    | '/poc-check/confirm'
+    | '/poc-check/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  PocCheckAccountRoute: typeof PocCheckAccountRoute
   PocCheckCacheTestRoute: typeof PocCheckCacheTestRoute
+  PocCheckConfirmRoute: typeof PocCheckConfirmRoute
   PocCheckIndexRoute: typeof PocCheckIndexRoute
 }
 
@@ -92,11 +131,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PocCheckIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/poc-check/account': {
+      id: '/poc-check/account'
+      path: '/poc-check/account'
+      fullPath: '/poc-check/account'
+      preLoaderRoute: typeof PocCheckAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/poc-check/cache-test': {
       id: '/poc-check/cache-test'
       path: '/poc-check/cache-test'
       fullPath: '/poc-check/cache-test'
       preLoaderRoute: typeof PocCheckCacheTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/poc-check/confirm': {
+      id: '/poc-check/confirm'
+      path: '/poc-check/confirm'
+      fullPath: '/poc-check/confirm'
+      preLoaderRoute: typeof PocCheckConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -105,7 +158,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  PocCheckAccountRoute: PocCheckAccountRoute,
   PocCheckCacheTestRoute: PocCheckCacheTestRoute,
+  PocCheckConfirmRoute: PocCheckConfirmRoute,
   PocCheckIndexRoute: PocCheckIndexRoute,
 }
 export const routeTree = rootRouteImport
