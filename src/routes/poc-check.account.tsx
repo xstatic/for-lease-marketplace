@@ -81,7 +81,7 @@ function AccountTest() {
                 </form>
               </>
             )}
-            <button className="rounded border border-border px-4 py-2" onClick={run(async () => { await supabase.auth.signOut(); setMsg("Signed out."); await refresh(); })}>Sign out</button>
+            <button className="rounded border border-border px-4 py-2" onClick={run(async () => { await supabase.auth.signOut({ scope: "local" }); setMsg("Signed out."); await refresh(); })}>Sign out</button>
           </section>
         )}
       </div>
