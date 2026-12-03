@@ -1,6 +1,7 @@
-# Roadmap (Stage B)
-- [x] U1 spike; server sign-in, binding, email links, test pages; root-domain senders
-- [x] B1–B11 passed on live domains (regression re-run after republish)
-- [x] Email: confirmations, Miami join (Miami sender), resets per market, wrong-domain and reuse refused
-- [x] Gate 2 report delivered — awaiting owner decision; Stage C not authorized
-- [ ] Optional cleanup of 5 synthetic accounts and their test rows (needs owner approval)
+# Roadmap (Stage C)
+- [x] Cleanup: 5 synthetic Stage B accounts removed; 3 owner identities kept (C7)
+- [x] U3 direct reset request sent 15:13 UTC — awaiting owner inbox report (C6)
+- [x] www→root 301, per-host SEO, sitemap, test script, PostGIS boundary rule built
+- [x] C3 database boundary checks passed (pre-publish)
+- [ ] Owner: republish → then C1, C2, C4, C5 live checks
+- [ ] Gate 3 report

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { addTestPoint } from "@/lib/points.functions";
 import { getAccountStatus, joinMarket, requestPasswordReset, signIn, signUp } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/poc-check/account")({
@@ -15,6 +16,8 @@ type Rec = { id: string; body: string; market_id: string };
 
 function AccountTest() {
   const doSignIn = useServerFn(signIn), doSignUp = useServerFn(signUp), doReset = useServerFn(requestPasswordReset);
+  const doAddPoint = useServerFn(addTestPoint);
+  const [pt, setPt] = useState({ label: "", lat: "", lng: "" });
   const doJoin = useServerFn(joinMarket), loadStatus = useServerFn(getAccountStatus);
   const [email, setEmail] = useState(""), [password, setPassword] = useState("");
   const [msg, setMsg] = useState(""), [status, setStatus] = useState<Status | null>(null);
@@ -78,6 +81,14 @@ function AccountTest() {
                 })}>
                   <input className="min-w-0 flex-1 rounded border border-border px-3 py-2" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={200} placeholder="Synthetic note" />
                   <button className="rounded border border-border px-4 py-2" type="submit">Add</button>
+                </form>
+                <form className="grid gap-2 sm:grid-cols-4" onSubmit={run(async () => {
+                  setMsg((await doAddPoint({ data: { label: pt.label, lat: Number(pt.lat), lng: Number(pt.lng) } })).message);
+                })}>
+                  <label className="grid gap-1 text-sm">Point label<input className="rounded border border-border px-3 py-2" value={pt.label} onChange={(e) => setPt({ ...pt, label: e.target.value })} required maxLength={100} /></label>
+                  <label className="grid gap-1 text-sm">Latitude<input className="rounded border border-border px-3 py-2" inputMode="decimal" value={pt.lat} onChange={(e) => setPt({ ...pt, lat: e.target.value })} required /></label>
+                  <label className="grid gap-1 text-sm">Longitude<input className="rounded border border-border px-3 py-2" inputMode="decimal" value={pt.lng} onChange={(e) => setPt({ ...pt, lng: e.target.value })} required /></label>
+                  <button className="self-end rounded border border-border px-4 py-2" type="submit">Add point</button>
                 </form>
               </>
             )}

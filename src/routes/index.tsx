@@ -8,16 +8,23 @@ export const Route = createFileRoute("/")({
     if (!probe.market) throw notFound();
     return probe;
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: loaderData?.market ? `${loaderData.market.displayName} (POC)` : "POC" },
-      { name: "description", content: "Phase 0 technical test page." },
-      { property: "og:title", content: "POC test page" },
-      { property: "og:description", content: "Phase 0 technical test page." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const m = loaderData?.market;
+    const title = m?.seoTitle ?? m?.displayName ?? "POC";
+    const description = m?.seoDescription ?? "Phase 0 technical test page.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        ...(loaderData ? [{ property: "og:url", content: `https://${loaderData.hostname}/` }] : []),
+        { name: "twitter:card", content: "summary" },
+      ],
+      links: loaderData ? [{ rel: "canonical", href: `https://${loaderData.hostname}/` }] : [],
+    };
+  },
   component: Index,
   errorComponent: ({ error }) => <p className="p-8">Error: {error instanceof Error ? error.message : "unknown"}</p>,
   notFoundComponent: UnknownHost,

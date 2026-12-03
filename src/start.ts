@@ -22,7 +22,8 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
 const CACHE_TEST_PATH = "/poc-check/cache-test";
 const pocHeadersMiddleware = createMiddleware().server(async ({ next, request }) => {
   const result = await next();
-  const headers = result.response.headers;
+  const res: Response = result instanceof Response ? result : result.response;
+  const headers = res.headers;
   headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   if (new URL(request.url).pathname === CACHE_TEST_PATH) {
     headers.set("Cache-Control", "public, s-maxage=60");
@@ -31,6 +32,16 @@ const pocHeadersMiddleware = createMiddleware().server(async ({ next, request })
     headers.set("Cache-Control", "private, no-store");
   }
   return result;
+});
+
+// Hosts with redirect_to_host in market_domains (www → root) get a 301 to the same path.
+const hostRedirectMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const { hostnameFromUrl, lookupHost, redirectUrl } = await import("./lib/market.server");
+  const { redirectToHost } = await lookupHost(hostnameFromUrl(request.url));
+  if (redirectToHost) {
+    return new Response(null, { status: 301, headers: { Location: redirectUrl(request.url, redirectToHost) } });
+  }
+  return next();
 });
 
 // Start installs this automatically when src/start.ts is absent; defining the
@@ -48,5 +59,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware, pocHeadersMiddleware],
+  requestMiddleware: [errorMiddleware, pocHeadersMiddleware, hostRedirectMiddleware, csrfMiddleware],
 }));

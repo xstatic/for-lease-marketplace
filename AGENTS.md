@@ -37,3 +37,6 @@ use the editor.
 - Work is authorized stage by stage; do not build beyond the authorized POC stage.
 - A sign-in session is bound to exactly one market at creation (`session_markets`, by session_id claim); `test_records`-style market data needs binding + active membership + owner match in RLS. Why: multi-market users must not cross markets.
 - Auth emails/links are generated server-side and sent through Resend from the market's `markets.email_from` (`no-reply@<market domain>`); links are single-use `email_actions` rows valid only on the issuing market's host. Why: regional sender and no cross-market link use.
+- Host redirects (www → root) come from `market_domains.redirect_to_host` and are a 301 in request middleware (`src/start.ts`), same path and query. Why: data-driven, no hard-coded hosts.
+- Market boundaries live in `markets.boundary` (PostGIS in the `extensions` schema); a security-definer trigger rejects out-of-boundary point writes in the database, and server code only maps that error to a message. Why: direct database writes must not bypass the boundary.
+- Per-host SEO (title, description, canonical, robots Sitemap line, sitemap.xml) is built from the request hostname and the `markets` row; noindex stays on every response during the POC. Why: one host never references another.

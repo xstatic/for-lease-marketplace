@@ -64,17 +64,20 @@ export type Database = {
           created_at: string
           hostname: string
           market_id: string
+          redirect_to_host: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           hostname: string
           market_id: string
+          redirect_to_host?: string | null
         }
         Update: {
           created_at?: string
           hostname?: string
           market_id?: string
+          redirect_to_host?: string | null
         }
         Relationships: [
           {
@@ -118,31 +121,40 @@ export type Database = {
       }
       markets: {
         Row: {
+          boundary: unknown
           brand_color: string
           created_at: string
           display_name: string
           email_from: string | null
           id: string
           is_active: boolean
+          seo_description: string | null
+          seo_title: string | null
           slug: string
         }
         ComputedFields: never
         Insert: {
+          boundary?: unknown
           brand_color?: string
           created_at?: string
           display_name: string
           email_from?: string | null
           id?: string
           is_active?: boolean
+          seo_description?: string | null
+          seo_title?: string | null
           slug: string
         }
         Update: {
+          boundary?: unknown
           brand_color?: string
           created_at?: string
           display_name?: string
           email_from?: string | null
           id?: string
           is_active?: boolean
+          seo_description?: string | null
+          seo_title?: string | null
           slug?: string
         }
         Relationships: []
@@ -170,6 +182,42 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "session_markets_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_points: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          location: unknown
+          market_id: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          location: unknown
+          market_id?: string
+          owner_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          location?: unknown
+          market_id?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_points_market_id_fkey"
             columns: ["market_id"]
             isOneToOne: false
             referencedRelation: "markets"
@@ -219,6 +267,14 @@ export type Database = {
       has_active_membership: {
         Args: { _market: string; _user: string }
         Returns: boolean
+      }
+      test_points_within: {
+        Args: { _lat: number; _lng: number; _meters: number }
+        Returns: {
+          id: string
+          label: string
+          market_id: string
+        }[]
       }
     }
     Enums: {
