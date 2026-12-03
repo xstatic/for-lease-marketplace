@@ -6,11 +6,11 @@ Scope: Stage B only (V5, V6, V7, V9). It reuses the Stage A market lookup, test 
 
 1. **Accounts:** email + password only, with email confirmation required. Public sign-up through the standard sign-in service is turned off, so accounts are created only by our server on a market's domain.
 2. **Tables** (all locked to the server; browsers reach data only through the rules below):
-   - `market_memberships` (user, market, joined_at): one row per market a user belongs to.
+   - `market_memberships` (user, market, joined_at, revoked_at): one row per market a user belongs to; setting revoked_at ends access immediately.
    - `session_markets` (session_id, user, market): written once at sign-in by the server and never changed.
    - `test_records` (id, market, owner, text): synthetic data used to prove isolation.
 3. **Sign-in on a market domain (server):** the server reads the market from the address (Stage A code), checks the password, checks membership and creates the session plus its single market binding in one step. The browser receives the session for that domain only.
-4. **Database rule:** a row is visible or writable only when its market equals the market bound to the caller's current session. New rows get that market automatically, any market the browser sends is rejected, and a row's market can't be changed. A session with no binding (for example one created some other way) sees nothing.
+4. **Database rule:** a row is visible or writable only when (a) its market equals the market bound to the caller's current session, (b) the user currently has an active membership in that market, checked on every request so a revoked membership loses access at once, and (c) the caller owns the row (owner-level isolation inside a market). New rows get that market automatically, any market the browser sends is rejected, and a row's market can't be changed. A session with no binding (for example one created some other way) sees nothing.
 5. **No membership:** signing in works, but no private data is shown, only a "Join this market" prompt. Joining sends a confirmation email from that market. The membership is created only when the link is opened on that market's domain. Nothing is copied between markets.
 6. **Emails through Resend, one sender per market:** mail.daytonabeachforlease.com and mail.miamibeachforlease.com. Our server creates the one-time links for sign-up confirmation, password reset and the join confirmation, and sends them from the matching market's sender and branding. Each link points back to that market's domain, and opening it there finishes the action and binds the session.
 7. **Test page `/poc-check/account`:** minimal sign-up, sign-in, sign-out, reset and join forms. It shows the bound market, memberships and the user's `test_records`. Synthetic text only.
@@ -25,18 +25,18 @@ Scope: Stage B only (V5, V6, V7, V9). It reuses the Stage A market lookup, test 
 
 ## External service setup
 
-- Resend: the free plan allows only one sending domain, and two markets need two. A paid Resend plan (currently Pro, about $20/month) is required. **This is a new paid service and needs your explicit approval.**
+- Resend Free tier (you've confirmed it covers the two sending domains needed). No paid subscription is used. If the free tier blocks a test, I stop and report instead of upgrading.
 - Two sending subdomains verified in Resend, with SPF, DKIM and a DMARC record.
 
 ## Manual steps for you, in order
 
-1. Approve this plan and the paid Resend plan.
-2. Create the Resend account and upgrade the plan.
+1. Approve this plan.
+2. Create the Resend account on the Free tier.
 3. In Resend, add the domains mail.daytonabeachforlease.com and mail.miamibeachforlease.com.
 4. Add the DNS records Resend shows for each domain at your DNS provider, plus a DMARC record (`_dmarc.mail…`, `v=DMARC1; p=none`). Don't change the existing website records.
 5. Wait until both show Verified in Resend.
 6. Connect Resend when I show the connect card in chat.
-7. Give me 3 test inboxes you control (for example Gmail): one Daytona-only user, one Miami-only user and one user in both markets.
+7. Give me the 3 dedicated test email addresses on your domain: one Daytona-only user, one Miami-only user and one user in both markets.
 8. Open the confirmation emails when I ask, or forward me their links, because some steps need a real inbox.
 
 ## Gate 2 acceptance criteria (each needs measured evidence)
@@ -50,6 +50,8 @@ Session and isolation (direct database-interface calls with real tokens):
 - B6: Signing in on a market without membership gives a session that reads 0 rows, plus the Join prompt.
 - B7: A session created outside our server (no binding) reads 0 rows.
 - B8: After a token refresh, the session keeps the same single market.
+- B10: With membership revoked (session still valid), the next request reads 0 rows and writes are rejected; restoring the membership restores access.
+- B11: Two users in the same market: user A can't read, update or delete user B's records (0 rows returned / affected).
 - B9: Signing out on one domain leaves the other domain's session as it was. Browser storage is per domain, with no shared login.
 
 Email:
@@ -61,19 +63,19 @@ Email:
 
 Regression: Stage A T1–T5 still pass (headers, noindex, hostname resolution).
 
-Gate 2 passes when B1–B9 and E1–E5 pass, or a limitation is documented and you accept it.
+Gate 2 passes when B1–B11 and E1–E5 pass, or a limitation is documented and you accept it.
 
 ## Gate 2 report (then I stop)
 Results with raw evidence (status codes, row counts, email headers), U1–U4 findings, development credits used, open issues and a pass/fail recommendation.
 
 ## Order of work (cheapest risk first)
 1. U1/U2 spike with the tables and one test account, no email. If U1 fails, I stop and report.
-2. Server sign-in + binding + database rules, then B1–B9.
+2. Server sign-in + binding + database rules, then B1–B11.
 3. Resend sending + links, then E1–E5.
 4. Report.
 
 ## Technical details
-- Helper `current_market_id()` (security definer, fixed search_path) returns the market from `session_markets` where session_id = `auth.jwt()->>'session_id'`. RLS on `test_records` uses `market_id = current_market_id()`. A column default sets it, and an update trigger blocks market changes. `session_markets` and `market_memberships` get no client policies; they're written with the admin client in server functions only.
+- Helper `current_market_id()` (security definer, fixed search_path) returns the market from `session_markets` where session_id = `auth.jwt()->>'session_id'`. RLS on `test_records`: `market_id = current_market_id() AND owner_id = auth.uid() AND has_active_membership(auth.uid(), market_id)` (security-definer helper reading `market_memberships` where revoked_at is null), for select/insert/update/delete. A column default sets it, and an update trigger blocks market changes. `session_markets` and `market_memberships` get no client policies; they're written with the admin client in server functions only.
 - Sign-in server function: anon server client `signInWithPassword` → decode session_id → check membership via the admin client → insert binding → return tokens; the browser calls `setSession`. Hostname comes from `hostnameFromUrl(getRequest().url)` (Stage A).
 - Links: `auth.admin.generateLink` (signup / recovery) → our URL `/<market domain>/auth/confirm?token_hash&type` → the server runs `verifyOtp` and binds. Join tokens are a signed, single-use row checked against the current host.
 - Resend via the connector gateway from server functions. The sender is chosen from a per-market sender field added to `markets` (a data column, so new markets need no code).
