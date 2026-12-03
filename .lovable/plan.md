@@ -16,7 +16,7 @@ Turn the POC's proven market, session and boundary mechanisms into the permanent
 ## Work items (build order, cheapest risk first)
 
 1. Market model completion
-   - Market lifecycle status: Draft, Prelaunch, Live, Suspended, Archived (Q64), replacing the POC on/off flag. Draft/Prelaunch are not publicly served; Suspended shows a temporary-unavailable page; Archived is not served. noindex stays on every market regardless of status until launch.
+   - Market lifecycle status: Draft, Prelaunch, Live, Suspended, Archived (Q64), replacing the POC on/off flag. Draft is not served. Prelaunch is served on its real domain only to signed-in authorized testers (Master Admin or a protected UAT Tester role); everyone else sees a neutral not-available page, while sign-in pages stay reachable so testers can authenticate. Suspended shows a temporary-unavailable page; Archived is not served. noindex stays on every market regardless of status until launch.
    - Domain roles: primary, redirect, reserved. Redirect domains 301 to the market's primary domain; reserved domains return 404. Replaces the POC redirect column with the same behaviour.
    - Market sender identity: separate sender display name and address per market (mandatory rule: "Daytona Beach For Lease <no-reply@daytonabeachforlease.com>"). The internal project name never appears in consumer output.
    - Local areas: a market may contain multiple cities/local areas (name, slug, optional boundary). Structure only; no landing pages.
@@ -25,7 +25,9 @@ Turn the POC's proven market, session and boundary mechanisms into the permanent
 2. Accounts and roles foundation
    - Profiles table created on sign-up.
    - Roles in a protected user_roles table with a Master Admin role, checked by a security-definer function; never from editable profile data.
-   - Account type on each market membership: Renter, Landlord, Brokerage (Q-approved account architecture). Licensed broker/agent designation is a flag only; no verification workflow.
+   - All registrations are free. Account types exactly as approved in the PRD: Renter; Landlord, with an optional licensed real estate broker/agent designation; Brokerage / Property Management Company as one combined type. Stored per market membership. The designation is a flag only; no verification workflow.
+   - Master Admin is a protected internal role, never selectable at registration. A protected UAT Tester role exists only for Prelaunch access.
+   - Account type alone grants no paid listing, brokerage subscription or other commercial entitlement; entitlements arrive in their own phases.
    - Master Admin can read all markets through authorized server-side access only; privileged keys never reach browsers.
 
 3. Reusable isolation pattern
@@ -46,7 +48,7 @@ Turn the POC's proven market, session and boundary mechanisms into the permanent
 
 ## Not in this phase
 Listings and listing editing, Field & Filter Manager, search, map UI and geocoding providers, renter features, AI, landlord dashboard, claims, Stripe and entitlements, Master Admin console UI, setup wizard UI, content, ads, SEO Manager, social sign-in, caching, U3 resolution, any Future Roadmap item.
-POC pages and POC test tables stay untouched in this phase (no POC cleanup authorized); their retirement is proposed at the start of Phase 2.
+POC diagnostic pages and test infrastructure are retained unchanged in Phase 1. Public diagnostic endpoints must be removed or secured before commercial launch (tracked as a pre-launch item); permanent regression testing is kept.
 
 ## Manual actions for you
 - None expected before build. No DNS, Resend, domain or paid-service changes.
@@ -57,9 +59,11 @@ POC pages and POC test tables stay untouched in this phase (no POC cleanup autho
 - No other new platform capability is required.
 
 ## Phase 1 acceptance criteria (UAT)
-1. Each lifecycle status produces its defined public behaviour on a live domain; changing status needs no code change.
+1. A Prelaunch domain shows the market to a signed-in Master Admin or UAT Tester and a not-available page to anonymous and ordinary signed-in visitors; noindex on both.
+1b. Each lifecycle status produces its defined public behaviour on a live domain; changing status needs no code change.
 2. Redirect domain → one 301 to primary; reserved domain → 404; unknown host → 404.
 3. Every consumer email in the regional flows shows the market's own sender name and address.
+3b. Registration is free and offers only Renter, Landlord (optional designation) and Brokerage / Property Management Company; Master Admin cannot be self-assigned; no account type unlocks commercial features.
 4. Isolation suite passes in full: zero cross-market or cross-owner reads/writes; revocation immediate; Master Admin reads all markets only via server.
 5. Boundary rejection works through the reusable trigger on the existing point table.
 6. Sign-up, confirm, sign-in, reset, sign-out and join work on both domains with host-bound single-use links.
@@ -67,8 +71,8 @@ POC pages and POC test tables stay untouched in this phase (no POC cleanup autho
 8. Build passes; no POC regression.
 
 ## Technical details
-- Migration: `market_status` enum + `markets.status`, `markets.email_from_name`; `market_domains.role` (`primary|redirect|reserved`) with one-primary-per-market unique index, backfilled from `redirect_to_host`; `market_local_areas`, `market_referrals`; `profiles`, `user_roles` + `app_role` enum + `has_role()`; `market_memberships.account_type` enum + `is_licensed_agent`.
+- Migration: `market_status` enum + `markets.status`, `markets.email_from_name`; `market_domains.role` (`primary|redirect|reserved`) with one-primary-per-market unique index, backfilled from `redirect_to_host`; `market_local_areas`, `market_referrals`; `profiles`, `user_roles` + `app_role` enum (`master_admin`, `uat_tester`) + `has_role()`; `market_memberships.account_type` enum (`renter`, `landlord`, `brokerage`) + `is_licensed_agent` (landlord only, check constraint).
 - Helpers: `app_current_market()`, `app_is_active_member(market)`, `app_is_master_admin()` (security definer, fixed search_path); reusable `enforce_market_boundary()` trigger function parameterised by column name.
-- `src/lib/market.server.ts` extended to return status and domain role; `src/start.ts` middleware applies role/status rules; Resend sender built as `"{email_from_name} <{email_from}>"`.
+- `src/lib/market.server.ts` extended to return status and domain role; `src/start.ts` middleware applies domain-role and status rules (Prelaunch: allow auth routes publicly, everything else requires `has_role` master_admin or uat_tester checked server-side); Resend sender built as `"{email_from_name} <{email_from}>"`.
 - New tables follow RLS + explicit grants; market config tables stay server-only.
 - Tests: vitest for pure rules; database isolation checks as a scripted suite under `scripts/` run against Cloud with temporary accounts removed afterward.
