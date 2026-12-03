@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as PocCheckIndexRouteImport } from './routes/poc-check.index'
 import { Route as PocCheckAccountRouteImport } from './routes/poc-check.account'
 import { Route as PocCheckCacheTestRouteImport } from './routes/poc-check.cache-test'
@@ -22,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
@@ -30,6 +37,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthConfirmRoute = AuthConfirmRouteImport.update({
+  id: '/auth/confirm',
+  path: '/auth/confirm',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PocCheckIndexRoute = PocCheckIndexRouteImport.update({
@@ -55,8 +67,10 @@ const PocCheckConfirmRoute = PocCheckConfirmRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/confirm': typeof AuthConfirmRoute
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
@@ -64,8 +78,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/confirm': typeof AuthConfirmRoute
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
@@ -74,8 +90,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/confirm': typeof AuthConfirmRoute
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
@@ -85,8 +103,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/auth/confirm'
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
@@ -94,8 +114,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/auth/confirm'
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
@@ -103,8 +125,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/auth/confirm'
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
@@ -113,8 +137,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  AuthConfirmRoute: typeof AuthConfirmRoute
   PocCheckAccountRoute: typeof PocCheckAccountRoute
   PocCheckCacheTestRoute: typeof PocCheckCacheTestRoute
   PocCheckConfirmRoute: typeof PocCheckConfirmRoute
@@ -130,6 +156,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/robots.txt': {
       id: '/robots.txt'
       path: '/robots.txt'
@@ -142,6 +175,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/confirm': {
+      id: '/auth/confirm'
+      path: '/auth/confirm'
+      fullPath: '/auth/confirm'
+      preLoaderRoute: typeof AuthConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/poc-check/': {
@@ -177,8 +217,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  AuthConfirmRoute: AuthConfirmRoute,
   PocCheckAccountRoute: PocCheckAccountRoute,
   PocCheckCacheTestRoute: PocCheckCacheTestRoute,
   PocCheckConfirmRoute: PocCheckConfirmRoute,

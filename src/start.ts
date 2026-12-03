@@ -34,14 +34,40 @@ const pocHeadersMiddleware = createMiddleware().server(async ({ next, request })
   return result;
 });
 
-// Hosts with redirect_to_host in market_domains (www → root) get a 301 to the same path.
-const hostRedirectMiddleware = createMiddleware().server(async ({ next, request }) => {
+const htmlPage = (status: number, title: string, body: string, extra: Record<string, string> = {}) =>
+  new Response(
+    `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${title}</h1><p>${body}</p></body></html>`,
+    { status, headers: { "content-type": "text/html; charset=utf-8", ...extra } },
+  );
+
+// Domain role + market lifecycle rules, decided only from the URL's own hostname (see AGENTS.md).
+const marketGateMiddleware = createMiddleware().server(async ({ next, request }) => {
   const { hostnameFromUrl, lookupHost, redirectUrl } = await import("./lib/market.server");
-  const { redirectToHost } = await lookupHost(hostnameFromUrl(request.url));
-  if (redirectToHost) {
-    return new Response(null, { status: 301, headers: { Location: redirectUrl(request.url, redirectToHost) } });
+  const { decideServing, needsTesterCheck } = await import("./lib/market-rules");
+  const url = new URL(request.url);
+  const { role, redirectToHost, market } = await lookupHost(hostnameFromUrl(request.url));
+  if (role === null) return next(); // unknown host: routes answer 404
+  const status = market?.status ?? null;
+  let isTester = false;
+  if (market && needsTesterCheck(status, url.pathname)) {
+    const { isVerifiedTester } = await import("./lib/tester-gate.server");
+    isTester = await isVerifiedTester(request.headers.get("cookie"), market.id);
   }
-  return next();
+  const decision = decideServing({ role, status, pathname: url.pathname, isTester });
+  switch (decision.kind) {
+    case "redirect":
+      return redirectToHost
+        ? new Response(null, { status: 301, headers: { Location: redirectUrl(request.url, redirectToHost) } })
+        : htmlPage(404, "Not found", "This page doesn't exist.");
+    case "not_found":
+      return htmlPage(404, "Not found", "This page doesn't exist.");
+    case "not_available":
+      return htmlPage(404, "Not available", "This site isn't available yet.");
+    case "suspended":
+      return htmlPage(503, "Temporarily unavailable", "This site is temporarily unavailable. Please check back later.", { "Retry-After": "3600" });
+    default:
+      return next();
+  }
 });
 
 // Start installs this automatically when src/start.ts is absent; defining the
@@ -59,5 +85,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, pocHeadersMiddleware, hostRedirectMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, pocHeadersMiddleware, marketGateMiddleware, csrfMiddleware],
 }));

@@ -16,10 +16,12 @@ export type Database = {
     Tables: {
       email_actions: {
         Row: {
+          account_type: Database["public"]["Enums"]["account_type"] | null
           created_at: string
           email: string
           expires_at: string
           id: string
+          is_licensed_agent: boolean
           kind: string
           market_id: string
           token_hash: string | null
@@ -28,10 +30,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_type?: Database["public"]["Enums"]["account_type"] | null
           created_at?: string
           email: string
           expires_at?: string
           id?: string
+          is_licensed_agent?: boolean
           kind: string
           market_id: string
           token_hash?: string | null
@@ -39,10 +43,12 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          account_type?: Database["public"]["Enums"]["account_type"] | null
           created_at?: string
           email?: string
           expires_at?: string
           id?: string
+          is_licensed_agent?: boolean
           kind?: string
           market_id?: string
           token_hash?: string | null
@@ -65,6 +71,7 @@ export type Database = {
           hostname: string
           market_id: string
           redirect_to_host: string | null
+          role: Database["public"]["Enums"]["domain_role"]
         }
         ComputedFields: never
         Insert: {
@@ -72,12 +79,14 @@ export type Database = {
           hostname: string
           market_id: string
           redirect_to_host?: string | null
+          role?: Database["public"]["Enums"]["domain_role"]
         }
         Update: {
           created_at?: string
           hostname?: string
           market_id?: string
           redirect_to_host?: string | null
+          role?: Database["public"]["Enums"]["domain_role"]
         }
         Relationships: [
           {
@@ -89,8 +98,46 @@ export type Database = {
           },
         ]
       }
+      market_local_areas: {
+        Row: {
+          boundary: unknown
+          created_at: string
+          id: string
+          market_id: string
+          name: string
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          boundary?: unknown
+          created_at?: string
+          id?: string
+          market_id: string
+          name: string
+          slug: string
+        }
+        Update: {
+          boundary?: unknown
+          created_at?: string
+          id?: string
+          market_id?: string
+          name?: string
+          slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_local_areas_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       market_memberships: {
         Row: {
+          account_type: Database["public"]["Enums"]["account_type"]
+          is_licensed_agent: boolean
           joined_at: string
           market_id: string
           revoked_at: string | null
@@ -98,12 +145,16 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_type?: Database["public"]["Enums"]["account_type"]
+          is_licensed_agent?: boolean
           joined_at?: string
           market_id: string
           revoked_at?: string | null
           user_id: string
         }
         Update: {
+          account_type?: Database["public"]["Enums"]["account_type"]
+          is_licensed_agent?: boolean
           joined_at?: string
           market_id?: string
           revoked_at?: string | null
@@ -119,6 +170,43 @@ export type Database = {
           },
         ]
       }
+      market_referrals: {
+        Row: {
+          created_at: string
+          market_id: string
+          related_market_id: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          market_id: string
+          related_market_id: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          market_id?: string
+          related_market_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_referrals_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_referrals_related_market_id_fkey"
+            columns: ["related_market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       markets: {
         Row: {
           boundary: unknown
@@ -126,11 +214,14 @@ export type Database = {
           created_at: string
           display_name: string
           email_from: string | null
+          email_from_address: string | null
+          email_from_name: string | null
           id: string
           is_active: boolean
           seo_description: string | null
           seo_title: string | null
           slug: string
+          status: Database["public"]["Enums"]["market_status"]
         }
         ComputedFields: never
         Insert: {
@@ -139,11 +230,14 @@ export type Database = {
           created_at?: string
           display_name: string
           email_from?: string | null
+          email_from_address?: string | null
+          email_from_name?: string | null
           id?: string
           is_active?: boolean
           seo_description?: string | null
           seo_title?: string | null
           slug: string
+          status?: Database["public"]["Enums"]["market_status"]
         }
         Update: {
           boundary?: unknown
@@ -151,11 +245,33 @@ export type Database = {
           created_at?: string
           display_name?: string
           email_from?: string | null
+          email_from_address?: string | null
+          email_from_name?: string | null
           id?: string
           is_active?: boolean
           seo_description?: string | null
           seo_title?: string | null
           slug?: string
+          status?: Database["public"]["Enums"]["market_status"]
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
         }
         Relationships: []
       }
@@ -258,14 +374,44 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      can_access_market_row: {
+        Args: { _market: string; _owner: string }
+        Returns: boolean
+      }
       current_market_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_active_membership: {
         Args: { _market: string; _user: string }
+        Returns: boolean
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
         Returns: boolean
       }
       test_points_within: {
@@ -278,7 +424,10 @@ export type Database = {
       }
     }
     Enums: {
-      [_ in never]: never
+      account_type: "renter" | "landlord" | "brokerage"
+      app_role: "master_admin" | "uat_tester"
+      domain_role: "primary" | "redirect" | "reserved"
+      market_status: "draft" | "prelaunch" | "live" | "suspended" | "archived"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -405,6 +554,11 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      account_type: ["renter", "landlord", "brokerage"],
+      app_role: ["master_admin", "uat_tester"],
+      domain_role: ["primary", "redirect", "reserved"],
+      market_status: ["draft", "prelaunch", "live", "suspended", "archived"],
+    },
   },
 } as const

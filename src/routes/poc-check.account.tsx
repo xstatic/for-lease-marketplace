@@ -57,7 +57,7 @@ function AccountTest() {
             <label className="grid gap-1 text-sm">Password<input className="rounded border border-border px-3 py-2" type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} /></label>
             <div className="flex flex-wrap gap-2">
               <button className="rounded bg-primary px-4 py-2 text-primary-foreground" type="submit">Sign in</button>
-              <button className="rounded border border-border px-4 py-2" type="button" onClick={run(async () => setMsg((await doSignUp({ data: { email, password } })).message))}>Create account</button>
+              <button className="rounded border border-border px-4 py-2" type="button" onClick={run(async () => setMsg((await doSignUp({ data: { email, password, accountType: "renter", isLicensedAgent: false } })).message))}>Create account</button>
               <button className="rounded border border-border px-4 py-2" type="button" onClick={run(async () => setMsg((await doReset({ data: { email } })).message))}>Reset password</button>
             </div>
           </form>
@@ -70,7 +70,7 @@ function AccountTest() {
               <dt className="text-muted-foreground">memberships</dt><dd>{status.memberships.map((m) => `${m.market}${m.active ? "" : " (revoked)"}`).join(", ") || "none"}</dd>
             </dl>
             {!status.memberHere && (
-              <button className="rounded bg-primary px-4 py-2 text-primary-foreground" onClick={run(async () => setMsg((await doJoin()).message))}>Join this market</button>
+              <button className="rounded bg-primary px-4 py-2 text-primary-foreground" onClick={run(async () => setMsg((await doJoin({ data: { accountType: "renter", isLicensedAgent: false } })).message))}>Join this market</button>
             )}
             {status.memberHere && status.boundToThisMarket && (
               <>

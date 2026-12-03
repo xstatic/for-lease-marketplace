@@ -2,6 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hostnameFromUrl, resolveMarketByHostname, type ResolvedMarket } from "./market.server";
+import { formatSender, type AccountType } from "./market-rules";
+
+export type AccountChoice = { accountType: AccountType; isLicensedAgent: boolean };
 
 /** Fresh anon client per call (no shared session state between requests). */
 function anonClient() {
@@ -68,9 +71,9 @@ export async function signInOnMarket(requestUrl: string, email: string, password
 }
 
 async function marketSender(marketId: string) {
-  const { data } = await supabaseAdmin.from("markets").select("email_from, display_name, brand_color").eq("id", marketId).single();
-  if (!data?.email_from) throw new Error("Market has no email sender configured");
-  return data;
+  const { data } = await supabaseAdmin.from("markets").select("email_from_name, email_from_address, display_name, brand_color").eq("id", marketId).single();
+  if (!data) throw new Error("Market not found");
+  return { ...data, from: formatSender(data.email_from_name, data.email_from_address) };
 }
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
@@ -83,11 +86,11 @@ async function sendMarketEmail(marketId: string, to: string, subject: string, in
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px">
 <h2 style="color:${m.brand_color}">${m.display_name}</h2><p>${intro}</p>
 <p><a href="${link}" style="background:${m.brand_color};color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${cta}</a></p>
-<p style="color:#666;font-size:12px">This link works once, only on ${new URL(link).host}, and expires in 1 hour. Phase 0 test email.</p></div>`;
+<p style="color:#666;font-size:12px">This link works once, only on ${new URL(link).host}, and expires in 1 hour.</p></div>`;
   const res = await fetch(`${GATEWAY_URL}/emails`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": resendKey },
-    body: JSON.stringify({ from: m.email_from, to: [to], subject: `${m.display_name}: ${subject}`, html, text: `${intro}\n\n${link}` }),
+    body: JSON.stringify({ from: m.from, to: [to], subject: `${m.display_name}: ${subject}`, html, text: `${intro}\n\n${link}` }),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -96,26 +99,26 @@ async function sendMarketEmail(marketId: string, to: string, subject: string, in
   }
 }
 
-async function createAction(kind: "signup" | "recovery" | "join", marketId: string, email: string, userId: string | null, tokenHash: string | null) {
+async function createAction(kind: "signup" | "recovery" | "join", marketId: string, email: string, userId: string | null, tokenHash: string | null, choice?: AccountChoice) {
   const { data, error } = await supabaseAdmin
     .from("email_actions")
-    .insert({ kind, market_id: marketId, email, user_id: userId, token_hash: tokenHash })
+    .insert({ kind, market_id: marketId, email, user_id: userId, token_hash: tokenHash, account_type: choice?.accountType ?? null, is_licensed_agent: choice?.isLicensedAgent ?? false })
     .select("id")
     .single();
   if (error) throw new Error(`Could not create link: ${error.message}`);
   return data.id;
 }
 
-const actionLink = (host: string, id: string) => `https://${host}/poc-check/confirm?a=${id}`;
+const actionLink = (host: string, id: string) => `https://${host}/auth/confirm?a=${id}`;
 
-export async function requestSignup(requestUrl: string, email: string, password: string) {
+export async function requestSignup(requestUrl: string, email: string, password: string, choice: AccountChoice) {
   const market = await requireHostMarket(requestUrl);
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({ type: "signup", email, password });
   if (error || !data.properties?.hashed_token) {
     console.error("generateLink signup failed", error?.message);
     return { ok: false, message: "That email can't be registered." };
   }
-  const id = await createAction("signup", market.id, email, data.user?.id ?? null, data.properties.hashed_token);
+  const id = await createAction("signup", market.id, email, data.user?.id ?? null, data.properties.hashed_token, choice);
   await sendMarketEmail(market.id, email, "confirm your account", "Confirm your email to finish creating your account.", actionLink(market.host, id), "Confirm email");
   return { ok: true, message: "Check your email to confirm your account." };
 }
@@ -131,14 +134,14 @@ export async function requestRecovery(requestUrl: string, email: string) {
   return { ok: true, message: "If that account exists, a reset email is on its way." };
 }
 
-export async function requestJoin(requestUrl: string, userId: string, sessionId: string) {
+export async function requestJoin(requestUrl: string, userId: string, sessionId: string, choice: AccountChoice) {
   const market = await requireHostMarket(requestUrl);
   const { data: bound } = await supabaseAdmin.from("session_markets").select("market_id").eq("session_id", sessionId).maybeSingle();
   if (bound?.market_id !== market.id) return { ok: false, message: "This session isn't signed in on this market." };
   const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
   const email = u.user?.email;
   if (!email) return { ok: false, message: "No email on this account." };
-  const id = await createAction("join", market.id, email, userId, null);
+  const id = await createAction("join", market.id, email, userId, null, choice);
   await sendMarketEmail(market.id, email, "confirm joining", `Confirm that you want to join ${market.displayName}.`, actionLink(market.host, id), "Join market");
   return { ok: true, message: "Check your email to confirm joining this market." };
 }
@@ -159,7 +162,7 @@ export async function consumeAction(requestUrl: string, actionId: string, newPas
 
   if (a.kind === "join") {
     const { error } = await supabaseAdmin.from("market_memberships")
-      .upsert({ user_id: a.user_id!, market_id: market.id, joined_at: new Date().toISOString(), revoked_at: null });
+      .upsert({ user_id: a.user_id!, market_id: market.id, joined_at: new Date().toISOString(), revoked_at: null, account_type: a.account_type ?? "renter", is_licensed_agent: a.is_licensed_agent });
     if (error) throw new Error(error.message);
     return { ok: true, message: "You've joined this market. Sign in again to see your records." } as const;
   }
@@ -167,7 +170,7 @@ export async function consumeAction(requestUrl: string, actionId: string, newPas
   const { data, error } = await anonClient().auth.verifyOtp({ type: a.kind === "signup" ? "signup" : "recovery", token_hash: a.token_hash! });
   if (error || !data.session) return { ok: false, message: "This link has expired or was already used." } as const;
   if (a.kind === "signup") {
-    await supabaseAdmin.from("market_memberships").upsert({ user_id: data.session.user.id, market_id: market.id, revoked_at: null });
+    await supabaseAdmin.from("market_memberships").upsert({ user_id: data.session.user.id, market_id: market.id, revoked_at: null, account_type: a.account_type ?? "renter", is_licensed_agent: a.is_licensed_agent });
   } else {
     const { error: pe } = await supabaseAdmin.auth.admin.updateUserById(data.session.user.id, { password: newPassword! });
     if (pe) return { ok: false, message: "Password could not be updated." } as const;
@@ -178,12 +181,15 @@ export async function consumeAction(requestUrl: string, actionId: string, newPas
 export async function accountStatus(requestUrl: string, userId: string, sessionId: string) {
   const market = await requireHostMarket(requestUrl);
   const { data: bound } = await supabaseAdmin.from("session_markets").select("market_id").eq("session_id", sessionId).maybeSingle();
-  const { data: mm } = await supabaseAdmin.from("market_memberships").select("market_id, revoked_at, markets(slug)").eq("user_id", userId);
+  const { data: mm } = await supabaseAdmin.from("market_memberships").select("market_id, revoked_at, account_type, is_licensed_agent, markets(slug)").eq("user_id", userId);
   return {
     hostMarket: market.slug,
     boundToThisMarket: bound?.market_id === market.id,
     boundMarketId: bound?.market_id ?? null,
     memberHere: await hasActiveMembership(userId, market.id),
+    hostMarketName: market.displayName,
+    accountTypeHere: (mm ?? []).find((r) => r.market_id === market.id && !r.revoked_at)?.account_type ?? null,
+    licensedHere: (mm ?? []).find((r) => r.market_id === market.id && !r.revoked_at)?.is_licensed_agent ?? false,
     memberships: (mm ?? []).map((r) => ({ market: r.markets?.slug ?? r.market_id, active: !r.revoked_at })),
   };
 }
