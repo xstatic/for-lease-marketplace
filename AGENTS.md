@@ -35,3 +35,5 @@ use the editor.
 - `markets`/`market_domains` are server-only (RLS on, no client policies), read with the admin client in `src/lib/market.server.ts`. Why: config should not be enumerable from browsers.
 - During the POC every response is `Cache-Control: private, no-store` + `X-Robots-Tag: noindex` (set in `src/start.ts`); robots.txt allows crawling so noindex is seen. Why: cache isolation and no indexing until launch.
 - Work is authorized stage by stage; do not build beyond the authorized POC stage.
+- A sign-in session is bound to exactly one market at creation (`session_markets`, by session_id claim); `test_records`-style market data needs binding + active membership + owner match in RLS. Why: multi-market users must not cross markets.
+- Auth emails/links are generated server-side and sent through Resend from the market's `markets.email_from` (`no-reply@<market domain>`); links are single-use `email_actions` rows valid only on the issuing market's host. Why: regional sender and no cross-market link use.
