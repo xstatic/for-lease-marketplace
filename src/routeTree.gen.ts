@@ -12,8 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SavedRouteImport } from './routes/saved'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
+import { Route as LSlugRouteImport } from './routes/l.$slug'
 import { Route as PocCheckIndexRouteImport } from './routes/poc-check.index'
 import { Route as PocCheckAccountRouteImport } from './routes/poc-check.account'
 import { Route as PocCheckCacheTestRouteImport } from './routes/poc-check.cache-test'
@@ -34,6 +37,16 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SavedRoute = SavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -42,6 +55,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const AuthConfirmRoute = AuthConfirmRouteImport.update({
   id: '/auth/confirm',
   path: '/auth/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LSlugRoute = LSlugRouteImport.update({
+  id: '/l/$slug',
+  path: '/l/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PocCheckIndexRoute = PocCheckIndexRouteImport.update({
@@ -69,8 +87,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/saved': typeof SavedRoute
+  '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/auth/confirm': typeof AuthConfirmRoute
+  '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
@@ -80,8 +101,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/saved': typeof SavedRoute
+  '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/auth/confirm': typeof AuthConfirmRoute
+  '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
@@ -92,8 +116,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/saved': typeof SavedRoute
+  '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/auth/confirm': typeof AuthConfirmRoute
+  '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
@@ -105,8 +132,11 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/robots.txt'
+    | '/saved'
+    | '/search'
     | '/sitemap.xml'
     | '/auth/confirm'
+    | '/l/$slug'
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
@@ -116,8 +146,11 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/robots.txt'
+    | '/saved'
+    | '/search'
     | '/sitemap.xml'
     | '/auth/confirm'
+    | '/l/$slug'
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
@@ -127,8 +160,11 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/robots.txt'
+    | '/saved'
+    | '/search'
     | '/sitemap.xml'
     | '/auth/confirm'
+    | '/l/$slug'
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
@@ -139,8 +175,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SavedRoute: typeof SavedRoute
+  SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
+  LSlugRoute: typeof LSlugRoute
   PocCheckAccountRoute: typeof PocCheckAccountRoute
   PocCheckCacheTestRoute: typeof PocCheckCacheTestRoute
   PocCheckConfirmRoute: typeof PocCheckConfirmRoute
@@ -170,6 +209,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/saved': {
+      id: '/saved'
+      path: '/saved'
+      fullPath: '/saved'
+      preLoaderRoute: typeof SavedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -182,6 +235,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/confirm'
       fullPath: '/auth/confirm'
       preLoaderRoute: typeof AuthConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/l/$slug': {
+      id: '/l/$slug'
+      path: '/l/$slug'
+      fullPath: '/l/$slug'
+      preLoaderRoute: typeof LSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/poc-check/': {
@@ -219,8 +279,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SavedRoute: SavedRoute,
+  SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AuthConfirmRoute: AuthConfirmRoute,
+  LSlugRoute: LSlugRoute,
   PocCheckAccountRoute: PocCheckAccountRoute,
   PocCheckCacheTestRoute: PocCheckCacheTestRoute,
   PocCheckConfirmRoute: PocCheckConfirmRoute,

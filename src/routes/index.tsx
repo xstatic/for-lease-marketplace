@@ -2,13 +2,13 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { getMarketProbe } from "@/lib/market.functions";
 import { MarketPanel } from "@/components/MarketPanel";
 import { getHomepage } from "@/lib/homepage.functions";
-import { DaytonaHomepage } from "@/components/DaytonaHomepage";
+import { MarketHomepage } from "@/components/MarketHomepage";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
     const probe = await getMarketProbe();
     if (!probe.market) throw notFound();
-    const homepage = probe.market.slug === "dab" ? await getHomepage() : null;
+    const homepage = await getHomepage();
     return { ...probe, homepage };
   },
   head: ({ loaderData }) => {
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const data = Route.useLoaderData();
   return data.homepage ? (
-    <DaytonaHomepage data={data.homepage} />
+    <MarketHomepage data={data.homepage} />
   ) : (
     <MarketPanel probe={data} label="home" />
   );
