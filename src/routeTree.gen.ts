@@ -10,33 +10,63 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as PocCheckIndexRouteImport } from './routes/poc-check.index'
+import { Route as PocCheckCacheTestRouteImport } from './routes/poc-check.cache-test'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PocCheckIndexRoute = PocCheckIndexRouteImport.update({
+  id: '/poc-check/',
+  path: '/poc-check/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PocCheckCacheTestRoute = PocCheckCacheTestRouteImport.update({
+  id: '/poc-check/cache-test',
+  path: '/poc-check/cache-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/poc-check/cache-test': typeof PocCheckCacheTestRoute
+  '/poc-check/': typeof PocCheckIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/poc-check/cache-test': typeof PocCheckCacheTestRoute
+  '/poc-check': typeof PocCheckIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/poc-check/cache-test': typeof PocCheckCacheTestRoute
+  '/poc-check/': typeof PocCheckIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/robots.txt' | '/poc-check/cache-test' | '/poc-check/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/robots.txt' | '/poc-check/cache-test' | '/poc-check'
+  id: '__root__' | '/' | '/robots.txt' | '/poc-check/cache-test' | '/poc-check/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  PocCheckCacheTestRoute: typeof PocCheckCacheTestRoute
+  PocCheckIndexRoute: typeof PocCheckIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +78,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/poc-check/': {
+      id: '/poc-check/'
+      path: '/poc-check'
+      fullPath: '/poc-check/'
+      preLoaderRoute: typeof PocCheckIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/poc-check/cache-test': {
+      id: '/poc-check/cache-test'
+      path: '/poc-check/cache-test'
+      fullPath: '/poc-check/cache-test'
+      preLoaderRoute: typeof PocCheckCacheTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  PocCheckCacheTestRoute: PocCheckCacheTestRoute,
+  PocCheckIndexRoute: PocCheckIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

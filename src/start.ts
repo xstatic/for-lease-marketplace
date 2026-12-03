@@ -1,6 +1,7 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -17,6 +18,21 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// Phase 0: every response is uncacheable and noindex, except the informational cache-test page.
+const CACHE_TEST_PATH = "/poc-check/cache-test";
+const pocHeadersMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const result = await next();
+  const headers = result.response.headers;
+  headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  if (new URL(request.url).pathname === CACHE_TEST_PATH) {
+    headers.set("Cache-Control", "public, s-maxage=60");
+    headers.set("Vary", "Host");
+  } else {
+    headers.set("Cache-Control", "private, no-store");
+  }
+  return result;
+});
+
 // Start installs this automatically when src/start.ts is absent; defining the
 // file opts out, so re-add it explicitly to keep server functions protected
 // from cross-site requests.
@@ -31,5 +47,6 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  functionMiddleware: [attachSupabaseAuth],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, pocHeadersMiddleware],
 }));

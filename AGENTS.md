@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Multi-market architecture (Phase 0)
+- Market is resolved only on the server from `new URL(request.url).hostname` via `market_domains`; never from forwarded headers or client input. Why: hostname manipulation must not switch markets.
+- Unmapped hosts get 404; there is no default market. Why: avoids serving one market's content on an unknown address.
+- `markets`/`market_domains` are server-only (RLS on, no client policies), read with the admin client in `src/lib/market.server.ts`. Why: config should not be enumerable from browsers.
+- During the POC every response is `Cache-Control: private, no-store` + `X-Robots-Tag: noindex` (set in `src/start.ts`); robots.txt allows crawling so noindex is seen. Why: cache isolation and no indexing until launch.
+- Work is authorized stage by stage; do not build beyond the authorized POC stage.
