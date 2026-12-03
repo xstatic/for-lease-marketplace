@@ -68,8 +68,9 @@ BEGIN
   BEGIN
     UPDATE public.test_points SET market_id = mia WHERE owner_id = u2;
     RAISE EXCEPTION 'FAIL 8b: market change accepted';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
+  EXCEPTION
+    WHEN check_violation THEN NULL; -- boundary trigger fires first (alphabetical)
+    WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
   END;
 
   -- 9. licensed designation landlord-only
