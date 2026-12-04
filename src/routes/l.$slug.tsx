@@ -107,7 +107,7 @@ function ListingPage() {
           <div className="relative mt-5 grid gap-2 overflow-hidden rounded-md sm:h-[420px] sm:grid-cols-4 sm:grid-rows-2">
             <img src={photos[0]} alt={`Illustrative photo for ${l.title}`} fetchPriority="high" className="aspect-[1.6] h-full w-full object-cover sm:col-span-2 sm:row-span-2 sm:aspect-auto" />
             {photos.slice(1, 5).map((src, i) => (
-              <img key={src} src={src} alt={`Illustrative photo ${i + 2}`} loading="lazy" className="hidden h-full w-full object-cover sm:block" />
+              <img key={src} src={src} alt={`Illustrative photo ${i + 2}`} className="hidden h-full w-full object-cover sm:block" />
             ))}
             <DialogTrigger asChild>
               <Button variant="secondary" size="sm" className="absolute bottom-3 right-3 bg-background/95">
