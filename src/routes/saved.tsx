@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -66,7 +67,7 @@ function SavedPage() {
   );
 }
 
-function Section(p: { title: string; empty: string; loading: boolean; rows: ListingCardData[]; action?: React.ReactNode }) {
+function Section(p: { title: string; empty: string; loading: boolean; rows: ListingCardData[]; action?: ReactNode }) {
   return (
     <section>
       <div className="mb-5 flex items-end justify-between gap-4">

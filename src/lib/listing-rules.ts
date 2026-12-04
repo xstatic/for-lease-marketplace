@@ -73,15 +73,15 @@ export type SortKey = (typeof SORTS)[number];
 export const PAGE_SIZE = 10;
 
 export type SearchFilters = {
-  category?: string;
-  maxPrice?: number;
-  beds?: number;
-  baths?: number;
-  type?: string;
-  minSqft?: number;
-  rate?: string;
-  sort?: string;
-  page?: number;
+  category?: string | undefined;
+  maxPrice?: number | undefined;
+  beds?: number | undefined;
+  baths?: number | undefined;
+  type?: string | undefined;
+  minSqft?: number | undefined;
+  rate?: string | undefined;
+  sort?: string | undefined;
+  page?: number | undefined;
 };
 
 const active = (l: ListingCardData) => l.listing_arrangements.filter((a) => a.is_active);

@@ -1,5 +1,4 @@
 import { createFileRoute, Link, useNavigate, ClientOnly } from "@tanstack/react-router";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Building2, Home, List, Map as MapIcon, ChevronLeft, ChevronRight } from "lucide-react";
@@ -12,20 +11,21 @@ import { Button } from "@/components/ui/button";
 
 const ListingMap = lazy(() => import("@/components/ListingMap"));
 
+// Zod 4 schemas are Standard Schema, so the router validates them directly. All keys optional.
 const searchSchema = z.object({
-  category: fallback(z.string(), "residential").default("residential"),
-  maxPrice: fallback(z.number().optional(), undefined),
-  beds: fallback(z.number().optional(), undefined),
-  baths: fallback(z.number().optional(), undefined),
-  type: fallback(z.string().optional(), undefined),
-  minSqft: fallback(z.number().optional(), undefined),
-  rate: fallback(z.string().optional(), undefined),
-  sort: fallback(z.string().optional(), undefined),
-  page: fallback(z.number().optional(), undefined),
+  category: z.string().max(20).optional(),
+  maxPrice: z.number().optional(),
+  beds: z.number().optional(),
+  baths: z.number().optional(),
+  type: z.string().max(40).optional(),
+  minSqft: z.number().optional(),
+  rate: z.string().max(10).optional(),
+  sort: z.string().max(20).optional(),
+  page: z.number().optional(),
 });
 
 export const Route = createFileRoute("/search")({
-  validateSearch: zodValidator(searchSchema),
+  validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => searchListings({ data: deps }),
   head: ({ loaderData }) => {
@@ -54,7 +54,8 @@ const selectClass =
 
 function SearchPage() {
   const data = Route.useLoaderData();
-  const search = Route.useSearch();
+  const rawSearch = Route.useSearch();
+  const search = { ...rawSearch, category: rawSearch.category === "commercial" ? "commercial" : "residential" } as const;
   const navigate = useNavigate({ from: "/search" });
   const [view, setView] = useState<"list" | "map">("list");
   const [hovered, setHovered] = useState<string | null>(null);
