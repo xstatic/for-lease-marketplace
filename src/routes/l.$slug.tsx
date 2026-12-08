@@ -1,9 +1,10 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { BedDouble, Bath, Square, Building2, MapPin, Heart, Check, ArrowRight, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getListingDetail } from "@/lib/listings.functions";
 import { formatArrangement } from "@/lib/homepage-rules";
+import { notify } from "@/lib/notify";
 import { inquiryAllowed, pillLabel } from "@/lib/listing-rules";
 import { useFavorites, useRecentlyViewed } from "@/hooks/use-saved-listings";
 import { SiteHeader, SiteFooter } from "@/components/SiteChrome";
@@ -233,8 +234,9 @@ function MiniMap(p: { id: string; slug: string; lat: number; lng: number; label:
 function ContactPanel({ listingId, status, isClaimed }: { listingId: string; status: string; isClaimed: boolean }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [error, setError] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [fieldError, setFieldError] = useState("");
+  const inFlight = useRef(false);
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)));
     return () => sub.subscription.unsubscribe();
@@ -262,19 +264,27 @@ function ContactPanel({ listingId, status, isClaimed }: { listingId: string; sta
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!message.trim()) return;
+    if (inFlight.current || state === "sending") return;
+    if (!message.trim()) { setFieldError("Please enter a message before sending."); return; }
+    inFlight.current = true;
+    setFieldError("");
     setState("sending");
     const { error: err } = await supabase.from("listing_inquiries").insert({ listing_id: listingId, message: message.trim().slice(0, 2000) });
+    inFlight.current = false;
     if (err) {
-      setState("error");
-      setError("Your inquiry couldn't be sent. Make sure you're signed in on this site and have joined this market.");
-    } else setState("sent");
+      setState("idle");
+      notify.error("Your inquiry couldn't be sent.", { description: "Make sure you're signed in on this site and have joined this market." });
+    } else {
+      setState("sent");
+      notify.success("Your inquiry was sent.");
+    }
   };
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={submit} noValidate className="space-y-2">
       <label htmlFor="inquiry" className="text-sm font-semibold">Contact Landlord</label>
-      <Textarea id="inquiry" required maxLength={2000} rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ask about availability, terms or a tour." />
-      {state === "error" && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      <Textarea id="inquiry" required maxLength={2000} rows={4} value={message} aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? "inquiry-error" : undefined}
+        onChange={(e) => { setMessage(e.target.value); if (fieldError) setFieldError(""); }} placeholder="Ask about availability, terms or a tour." />
+      {fieldError && <p id="inquiry-error" role="alert" className="text-xs text-destructive">{fieldError}</p>}
       <Button type="submit" className="w-full" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Contact Landlord"}</Button>
     </form>
   );

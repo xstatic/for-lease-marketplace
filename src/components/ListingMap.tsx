@@ -85,7 +85,10 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
       else if (first) {
         const bounds = new maplibregl.LngLatBounds([first.lng, first.lat], [first.lng, first.lat]);
         pins.forEach((p) => bounds.extend([p.lng, p.lat]));
-        m.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+        // Mobile: keep pills clear of the zoom control (top-left) and the floating Map/List button (bottom).
+        const narrow = el.current.clientWidth < 1024;
+        const padding = narrow ? { top: 80, bottom: 112, left: 72, right: 72 } : 48;
+        m.fitBounds(bounds, { padding, maxZoom: 14, duration: 0 });
       } else m.jumpTo({ center: [-81.5, 27.5], zoom: 6 });
     };
     fitVisible.current();

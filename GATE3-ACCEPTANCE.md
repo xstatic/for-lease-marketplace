@@ -50,3 +50,13 @@ Current media projection accepts associated absolute HTTPS image URLs. No storag
 - New-market provisioning, maximum domain capacity and cache isolation if caching is enabled remain deferred.
 - Real imagery, actual geographic boundaries, listing editing geographic validation and Geoapify workflows remain in their authorized phases. Temporary neighborhood names/imagery are unchanged.
 - Development credit usage was not measured; no new image-generation credits or additional paid map service were used.
+## Final UX refinements (post owner UAT, December 8, 2026)
+
+| Refinement | Result |
+| --- | --- |
+| Platform toast system | One shared `Toaster` mounted in the root layout and a `notify.success/error/warning/info` helper (`src/lib/notify.ts`). Bottom-right on desktop, bottom-center on mobile (<768px), auto-dismiss after 5 seconds, no close button. |
+| Inquiry submission | Success and send-failure now show toasts. Layout unchanged ("Your inquiry was sent." status remains). Empty-message validation stays inline under the field. Duplicate submission blocked by a disabled button plus an in-flight guard. |
+| Mobile category selector | On search below the desktop breakpoint, Residential/Commercial sits in its own full-width row with two equal 50% options; all other filters follow below. Desktop row unchanged. |
+| Mobile map padding | Below the desktop breakpoint the map fits pins with extra padding (top 80, bottom 112, sides 72 px) so price markers clear the zoom control and the floating Map/List button. Desktop padding unchanged. |
+
+Evidence: 43 tests passed in eight files (new: every toast kind uses a 5-second duration). Build OK. Browser harness at 1440×1000 and 390×844: toast centered on mobile and right-aligned on desktop, no close button, gone after 5 seconds; mobile tabs 169px each in a 350px row with filters below; all four mobile price markers fully inside the padded map area; no page errors. As before, signed-in inquiry sending on the live domains is verified by the owner, not by tooling.

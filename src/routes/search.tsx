@@ -83,7 +83,7 @@ function SearchPage() {
           onSubmit={(e) => e.preventDefault()}
           className="flex flex-wrap items-end gap-3 px-5 py-3 lg:px-8"
         >
-          <div role="tablist" aria-label="Property category" className="grid grid-cols-2 gap-1 rounded-md bg-secondary p-1">
+          <div role="tablist" aria-label="Property category" className="grid w-full grid-cols-2 gap-1 rounded-md bg-secondary p-1 lg:w-auto">
             {(["residential", "commercial"] as const).map((cat) => (
               <Button
                 key={cat}
