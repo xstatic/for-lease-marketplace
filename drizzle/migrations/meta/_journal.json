@@ -64,6 +64,13 @@
       "when": 1796765604782,
       "tag": "0008_gate1_management_domain_authentication",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796765934485,
+      "tag": "0009_lock_down_gate1_authentication_tables",
+      "breakpoints": true
     }
   ]
 }

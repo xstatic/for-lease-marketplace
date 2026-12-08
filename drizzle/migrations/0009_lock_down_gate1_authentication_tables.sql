@@ -1,0 +1,12 @@
+REVOKE ALL ON public.admin_passkeys FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.admin_webauthn_challenges FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.admin_login_grants FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.admin_security_challenges FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.admin_security_grants FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.admin_security_events FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.admin_passkeys TO service_role;
+GRANT ALL ON public.admin_webauthn_challenges TO service_role;
+GRANT ALL ON public.admin_login_grants TO service_role;
+GRANT ALL ON public.admin_security_challenges TO service_role;
+GRANT ALL ON public.admin_security_grants TO service_role;
+GRANT ALL ON public.admin_security_events TO service_role;
