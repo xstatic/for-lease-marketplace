@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { deleteCookie, getRequest, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -7,15 +7,13 @@ import {
 } from "./account.server";
 import { ACCOUNT_TYPES } from "./market-rules";
 import { requireDomainSession } from "./domain-session.server";
-import { SESSION_COOKIE_MAX_AGE, SESSION_COOKIE } from "./session-rules";
+import { SESSION_COOKIE } from "./session-rules";
+import { setSessionCookie } from "./session-cookie.server";
 
 const creds = z.object({ email: z.string().trim().email().max(254), password: z.string().min(8).max(128) });
 const choice = z
   .object({ accountType: z.enum(ACCOUNT_TYPES), isLicensedAgent: z.boolean().default(false) })
   .refine((v) => !v.isLicensedAgent || v.accountType === "landlord", { message: "Licensed designation is for Landlord accounts only" });
-
-export const setSessionCookie = (token: string) =>
-  setCookie(SESSION_COOKIE, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: SESSION_COOKIE_MAX_AGE });
 
 export const signIn = createServerFn({ method: "POST" })
   .inputValidator((d) => creds.extend({ mfaGrantId: z.string().uuid().optional() }).parse(d))

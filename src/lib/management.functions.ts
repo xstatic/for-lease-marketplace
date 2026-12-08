@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { setSessionCookie } from "./account.functions";
 
 export const getManagementHomepage = createServerFn({ method: "GET" }).handler(async () => {
   const { managementHomepage } = await import("./management.server");
@@ -16,7 +15,10 @@ export const signInManagement = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { signInManagement } = await import("./management.server");
     const result = await signInManagement(getRequest().url, data.email, data.password, data.mfaGrantId);
-    if ("session" in result && result.session) setSessionCookie(result.session.accessToken);
+    if ("session" in result && result.session) {
+      const { setSessionCookie } = await import("./session-cookie.server");
+      setSessionCookie(result.session.accessToken);
+    }
     return result;
   });
 
