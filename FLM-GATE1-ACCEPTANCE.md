@@ -55,6 +55,24 @@ No Resend or DNS configuration remains required. No Gate 2 or Gate 3 functionali
 
 ## Production bootstrap correction — December 8, 2026
 
-The first published Gate 1 version failed during WebAuthn dependency initialization because `tsyringe` required the missing Reflect metadata polyfill. The targeted correction adds explicit `reflect-metadata` dependency and imports it first in the server entry and passkey server module; authentication and market isolation behavior are unchanged.
+The first published Gate 1 version failed during WebAuthn dependency initialization because `tsyringe` required the missing Reflect metadata polyfill. The correction adds explicit `reflect-metadata` dependency, awaits its `lite` entry before loading SSR, and imports it first in the passkey server module. Production testing proved imports alone were insufficient: recursive vendor grouping placed the polyfill with X.509/WebAuthn dependencies and evaluated those dependencies before the polyfill. `nitro.config.ts` now reserves a higher-priority standalone metadata vendor group. Authentication and market isolation behavior are unchanged.
 
-Every development gate now also requires the post-publication checks in `PRODUCTION-GATE-ACCEPTANCE.md`. Anonymous sign-in rendering is not a substitute for authenticated Prelaunch homepage verification. Production results and regression evidence for this correction are recorded below after validation.
+Every development gate now also requires the post-publication checks in `PRODUCTION-GATE-ACCEPTANCE.md`. Anonymous sign-in rendering is not a substitute for authenticated Prelaunch homepage verification.
+
+### Correction validation
+
+- **53/53 automated tests passed** across 11 files. Includes a real Rolldown bundle exercising production-style recursive vendor grouping and verifying metadata initialization before WebAuthn, with no X.509 modules in the metadata chunk.
+- **26/26 permanent database checks passed**, ending with `ALL 26 CHECKS PASSED (rolled back, no data kept)`; no test data retained.
+- Preview build `build OK`; basic security checks reported no findings, and dependency scan reported no known vulnerabilities. A deep security audit was not requested or run.
+- Correction revision **5ae5064** was published; real production Chromium checks succeeded on **2026-12-08 at approximately 22:48–22:49 UTC**. Screenshots were inspected, not merely HTTP responses.
+
+| Domain | Production result |
+| --- | --- |
+| forleasemanager.com | `/` 200; For Lease Manager heading, Master Admin sign-in form, and two upcoming regional tiles rendered |
+| daytonabeachforlease.com | `/account` 200 with rendered sign-in form; anonymous `/` correctly remains Prelaunch 404 |
+| miamibeachforlease.com | `/account` 200 with rendered sign-in form; anonymous `/` correctly remains Prelaunch 404 |
+| www.forleasemanager.com | 301 to apex preserving path/query |
+| www.daytonabeachforlease.com | 301 to apex preserving path/query |
+| www.miamibeachforlease.com | 301 to apex preserving path/query |
+
+All three primary hosts retain no-store/noindex; no browser page errors occurred during successful anonymous checks. The smoke report correctly marks `full_gate_passed: false`: genuine per-domain authenticated sessions were unavailable, so protected regional homepages and the authenticated management security page still require owner UAT. No lifecycle status, role, membership, or session binding was changed to bypass that limitation. Existing passkey/email/persistence/sign-out owner UAT remains outstanding. No Gate 2 work was performed.
