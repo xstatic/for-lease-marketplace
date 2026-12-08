@@ -40,6 +40,12 @@
 - Gate 2: regional administrative toolbar and contextual editing
 - Gate 3: FLM dashboard, market operations, launch readiness, maintenance and email marketing
 
+## Gate 1 production correction — authorized December 8, 2026
+- [ ] Explicit reflect-metadata dependency and bootstrap imports
+- [ ] Automated regressions and permanent rollback database checks
+- [ ] Publish correction and check real production rendering on all connected primary/redirect hosts
+- [ ] Permanent production smoke testing acceptance procedure for every development gate
+
 ## Carried-forward items
 - Pending detail eligibility must require previous publication and PRD eligibility; address corrections must remain available to Master Admin when editing is developed
 - Actual listing editing geographic validation; no temporary interface

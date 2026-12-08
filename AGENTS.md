@@ -55,3 +55,7 @@ use the editor.
 - Pricing lives only in `listing_arrangements` rows (one per arrangement, own price/basis/billing period/terms); `per_sq_ft` only on Commercial. Mixed-use = Commercial + `is_mixed_use`. Why: independent terms per arrangement.
 - Lifecycle visibility comes from `listing_is_searchable()` (active only) and `listing_detail_visible()` (active/pending/leased/expired). Why: one source for search vs detail pages.
 - Public listing reads go through server code with the admin client, filtered by the hostname's market; browsers get no anon access. Why: strict market compartmentalization.
+
+## Server bootstrap
+- Import `reflect-metadata` before SSR and passkey dependencies in the server entry and passkey server module. Why: WebAuthn certificate dependencies require metadata during module initialization in production.
+- Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.

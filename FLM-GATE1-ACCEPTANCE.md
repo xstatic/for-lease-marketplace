@@ -52,3 +52,9 @@ No Resend or DNS configuration remains required. No Gate 2 or Gate 3 functionali
 ## Recommendation
 
 **Gate 1 is implementation-complete and technically ready for owner UAT.** Formal acceptance should follow the real-domain sign-in, passkey, persistence, and sign-out checks above.
+
+## Production bootstrap correction — December 8, 2026
+
+The first published Gate 1 version failed during WebAuthn dependency initialization because `tsyringe` required the missing Reflect metadata polyfill. The targeted correction adds explicit `reflect-metadata` dependency and imports it first in the server entry and passkey server module; authentication and market isolation behavior are unchanged.
+
+Every development gate now also requires the post-publication checks in `PRODUCTION-GATE-ACCEPTANCE.md`. Anonymous sign-in rendering is not a substitute for authenticated Prelaunch homepage verification. Production results and regression evidence for this correction are recorded below after validation.
