@@ -20,14 +20,17 @@
 - [x] Owner visual review approved for Daytona Beach and Miami Beach
 
 ## Phase 2 Gate 3 corrections — authorized December 8, 2026
-- [ ] Replace Leaflet/raster tiles with MapLibre GL JS/OpenFreeMap
-- [ ] Persist annual/monthly commercial per-SF display preference; preserve advertised terms
-- [ ] Retain leased/expired saved listings with unavailable labels
-- [ ] Use only listing-associated gallery images with adaptive layouts
-- [ ] Regression tests and Gate 3 acceptance documentation
+- [x] Replace Leaflet/raster tiles with MapLibre GL JS/OpenFreeMap
+- [x] Persist annual/monthly commercial per-SF display preference; preserve advertised terms
+- [x] Retain leased/expired saved listings with unavailable labels
+- [x] Use only listing-associated gallery images with adaptive layouts
+- [x] Regression tests and Gate 3 acceptance documentation (42 automated + 22 database checks passed)
 - [ ] Final owner UAT and Gate 3 acceptance (owner review required)
 
 ## Carried-forward items
 - Pending detail eligibility must require previous publication and PRD eligibility; address corrections must remain available to Master Admin when editing is developed
 - Actual listing editing geographic validation; no temporary interface
 - Authorized real imagery and geographic boundaries before launch; current inventory/images and boundaries are test-only
+- Account login-form flash deferred to account dashboard development
+- ForLeaseManager.com/MFA/SSO/network-wide sign-out deferred to Master Admin & Operations
+- Signed-in regional correction UAT is blocked for automation by missing session_id in test-tool sessions; owner verification required

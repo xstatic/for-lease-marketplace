@@ -18,6 +18,7 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<string, { marker: maplibregl.Marker; root: Root }>());
   const geometry = useRef("");
+  const fitVisible = useRef<() => void>(() => {});
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const [failed, setFailed] = useState(false);
@@ -37,7 +38,7 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
     m.on("error", () => setFailed(true));
     map.current = m;
     geometry.current = "";
-    const ro = new ResizeObserver(() => m.resize());
+    const ro = new ResizeObserver(() => { m.resize(); fitVisible.current(); });
     ro.observe(el.current);
     const entries = markers.current;
     return () => {
@@ -75,7 +76,9 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
     }
     // Labels/highlighting must never reset a user's zoom or pan.
     const signature = JSON.stringify([zoom, pins.map((p) => [p.id, p.lng, p.lat])]);
-    if (geometry.current !== signature) {
+    fitVisible.current = () => {
+      if (!el.current?.clientWidth || !el.current.clientHeight) return;
+      if (geometry.current === signature) return;
       geometry.current = signature;
       const first = pins[0];
       if (first && pins.length === 1) m.jumpTo({ center: [first.lng, first.lat], zoom });
@@ -84,7 +87,8 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
         pins.forEach((p) => bounds.extend([p.lng, p.lat]));
         m.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
       } else m.jumpTo({ center: [-81.5, 27.5], zoom: 6 });
-    }
+    };
+    fitVisible.current();
   }, [pins, zoom, highlightedId, interactive]);
 
   return <div className="relative h-full w-full"><div ref={el} className="h-full w-full" role="region" aria-label="Map of listings" />
