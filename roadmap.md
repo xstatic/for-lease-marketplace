@@ -16,8 +16,16 @@
 - [x] Shared design tokens, typography, logo, property cards, homepage, truthful copy and attribution
 - [x] Market-scoped inventory read and Live-only directory without changing security or schema
 - [x] 23 automated tests and isolated desktop/mobile visual checks
-- [ ] Signed-in homepage end-to-end verification (test tool lacks session_id; needs owner regional sign-in)
-- [ ] Owner visual review (after implementation; no later gates authorized)
+- [x] Signed-in Master Admin homepage access manually verified by owner
+- [x] Owner visual review approved for Daytona Beach and Miami Beach
+
+## Phase 2 Gate 3 corrections — authorized December 8, 2026
+- [ ] Replace Leaflet/raster tiles with MapLibre GL JS/OpenFreeMap
+- [ ] Persist annual/monthly commercial per-SF display preference; preserve advertised terms
+- [ ] Retain leased/expired saved listings with unavailable labels
+- [ ] Use only listing-associated gallery images with adaptive layouts
+- [ ] Regression tests and Gate 3 acceptance documentation
+- [ ] Final owner UAT and Gate 3 acceptance (owner review required)
 
 ## Carried-forward items
 - Pending detail eligibility must require previous publication and PRD eligibility; address corrections must remain available to Master Admin when editing is developed
