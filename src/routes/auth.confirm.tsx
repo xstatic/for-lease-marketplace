@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,7 @@ export const Route = createFileRoute("/auth/confirm")({
 function Confirm() {
   const { a } = Route.useSearch();
   const confirm = useServerFn(confirmLink);
+  const navigate = useNavigate();
   const [msg, setMsg] = useState(""), [needsPassword, setNeedsPassword] = useState(false), [pw, setPw] = useState("");
 
   const submit = async (e?: FormEvent) => {
@@ -23,6 +24,7 @@ function Confirm() {
       if ("needsPassword" in r && r.needsPassword) { setNeedsPassword(true); setMsg("Choose a new password."); return; }
       if ("session" in r && r.session) {
         await supabase.auth.setSession({ access_token: r.session.accessToken, refresh_token: r.session.refreshToken });
+        if ("management" in r && r.management) { await navigate({ to: "/admin/account", replace: true }); return; }
         setMsg("Done. You're signed in on this market."); setNeedsPassword(false); return;
       }
       setMsg(("message" in r && r.message) || "Done.");

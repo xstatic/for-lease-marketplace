@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getManagementAdminAccount } from "@/lib/management.functions";
 import { clearSessionCookie, signOutLocal, signOutNetwork } from "@/lib/account.functions";
-import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/admin/account")({
@@ -17,9 +16,9 @@ export const Route = createFileRoute("/admin/account")({
   head: () => ({
     meta: [
       { title: "Master Admin Security | For Lease Manager" },
-      { name: "description", content: "Master Admin domain session and passkey security settings." },
+      { name: "description", content: "Master Admin domain session settings." },
       { property: "og:title", content: "Master Admin Security | For Lease Manager" },
-      { property: "og:description", content: "Master Admin domain session and passkey security settings." },
+      { property: "og:description", content: "Master Admin domain session settings." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },
@@ -30,18 +29,12 @@ export const Route = createFileRoute("/admin/account")({
 
 function AdminAccountPage() {
   const initial = Route.useLoaderData();
-  const [account, setAccount] = useState(initial);
+  const account = initial;
   const [busy, setBusy] = useState(false);
-  const loadAccount = useServerFn(getManagementAdminAccount);
   const localSignOut = useServerFn(signOutLocal);
   const networkSignOut = useServerFn(signOutNetwork);
   const clearCookie = useServerFn(clearSessionCookie);
   const navigate = useNavigate();
-
-  const refresh = async () => {
-    const next = await loadAccount();
-    if (next) setAccount(next);
-  };
 
   const signOut = async (network: boolean) => {
     if (busy) return;
@@ -66,7 +59,6 @@ function AdminAccountPage() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Master Admin security</h1>
           <p className="mt-3 text-sm text-muted-foreground">Signed in as {account.email}. This is an independent session on {account.hostname}.</p>
         </header>
-        <AdminSecurityPanel hostname={account.hostname} passkeys={account.passkeys} onChanged={refresh} />
         <section className="rounded-lg border border-border bg-card p-5">
           <h2 className="font-semibold">Domain sessions</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Valid sessions remain active across restarts and expire after 30 days without an authenticated visit. Network sign-out immediately revokes every domain session and protected data access.</p>

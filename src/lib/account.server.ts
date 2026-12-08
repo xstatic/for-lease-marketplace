@@ -3,7 +3,9 @@ import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hostnameFromUrl, resolveMarketByHostname, type ResolvedMarket } from "./market.server";
 import { formatSender, type AccountType } from "./market-rules";
-import { sessionIdFromAccessToken } from "./domain-session.server";
+import { isMasterAdmin, sessionIdFromAccessToken } from "./domain-session.server";
+
+export const MANAGEMENT_ADMIN_EMAIL = "admin@forleasemanager.com";
 
 export type AccountChoice = { accountType: AccountType; isLicensedAgent: boolean };
 
@@ -59,13 +61,20 @@ export async function finishSession(
   };
 }
 
-export async function signInOnMarket(requestUrl: string, email: string, password: string, mfaGrantId?: string) {
+export async function signInOnMarket(requestUrl: string, email: string, password: string) {
   const market = await requireHostMarket(requestUrl);
   const { data, error } = await anonClient().auth.signInWithPassword({ email, password });
   if (error || !data.session) return { error: "Email or password is incorrect, or the email isn't confirmed." } as const;
-  const { consumeRequiredLoginGrant } = await import("./passkey.server");
-  await consumeRequiredLoginGrant(requestUrl, email, data.session.user.id, mfaGrantId);
   return { session: await finishSession(data.session, market.id, market.slug) } as const;
+}
+
+/** Regional market, or the live management domain (recovery only), for the request's own hostname. */
+async function requireAuthHost(requestUrl: string): Promise<ResolvedMarket & { host: string }> {
+  const host = hostnameFromUrl(requestUrl);
+  const market = await resolveMarketByHostname(host);
+  if (!market || (market.kind !== "regional" && !(market.kind === "management" && market.status === "live")))
+    throw new Error("No market is configured for this address.");
+  return { ...market, host };
 }
 
 async function marketSender(marketId: string) {
@@ -122,14 +131,17 @@ export async function requestSignup(requestUrl: string, email: string, password:
 }
 
 export async function requestRecovery(requestUrl: string, email: string) {
-  const market = await requireHostMarket(requestUrl);
+  const market = await requireAuthHost(requestUrl);
+  const generic = { ok: true, message: "If that account exists, a reset email is on its way." };
+  // Management domain: only the designated Master Admin identity can recover; same answer otherwise.
+  if (market.kind === "management" && email.trim().toLowerCase() !== MANAGEMENT_ADMIN_EMAIL) return generic;
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({ type: "recovery", email });
   // Same answer whether or not the account exists.
   if (!error && data.properties?.hashed_token && data.user) {
     const id = await createAction("recovery", market.id, email, data.user.id, data.properties.hashed_token);
     await sendMarketEmail(market.id, email, "reset your password", "Use this link to choose a new password.", actionLink(market.host, id), "Reset password");
   }
-  return { ok: true, message: "If that account exists, a reset email is on its way." };
+  return generic;
 }
 
 export async function requestJoin(requestUrl: string, userId: string, sessionId: string, choice: AccountChoice) {
@@ -146,9 +158,10 @@ export async function requestJoin(requestUrl: string, userId: string, sessionId:
 
 /** Consume an emailed link on the host it was issued for. */
 export async function consumeAction(requestUrl: string, actionId: string, newPassword?: string) {
-  const market = await requireHostMarket(requestUrl);
+  const market = await requireAuthHost(requestUrl);
+  const management = market.kind === "management";
   const { data: a } = await supabaseAdmin.from("email_actions").select("*").eq("id", actionId).maybeSingle();
-  if (!a || a.market_id !== market.id) return { ok: false, message: "This link isn't valid on this address." } as const;
+  if (!a || a.market_id !== market.id || (management && a.kind !== "recovery")) return { ok: false, message: "This link isn't valid on this address." } as const;
   if (a.used_at || new Date(a.expires_at) < new Date()) return { ok: false, message: "This link has expired or was already used." } as const;
   if (a.kind === "recovery" && !newPassword) return { ok: true, needsPassword: true } as const;
 
@@ -173,7 +186,9 @@ export async function consumeAction(requestUrl: string, actionId: string, newPas
     const { error: pe } = await supabaseAdmin.auth.admin.updateUserById(data.session.user.id, { password: newPassword! });
     if (pe) return { ok: false, message: "Password could not be updated." } as const;
   }
-  return { ok: true, session: await finishSession(data.session, market.id, market.slug) } as const;
+  if (management && !(await isMasterAdmin(data.session.user.id)))
+    return { ok: true, message: "Password updated." } as const;
+  return { ok: true, management, session: await finishSession(data.session, market.id, market.slug) } as const;
 }
 
 export async function accountStatus(requestUrl: string, userId: string, sessionId: string) {
@@ -181,11 +196,8 @@ export async function accountStatus(requestUrl: string, userId: string, sessionI
   const { data: bound } = await supabaseAdmin.from("session_markets").select("market_id").eq("session_id", sessionId).maybeSingle();
   const { data: mm } = await supabaseAdmin.from("market_memberships").select("market_id, revoked_at, account_type, is_licensed_agent, markets(slug)").eq("user_id", userId);
   const { data: adminRole } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).eq("role", "master_admin").maybeSingle();
-  const { data: passkeys } = adminRole ? await supabaseAdmin.from("admin_passkeys")
-    .select("id, device_name, created_at, last_used_at").eq("user_id", userId).eq("rp_id", market.host).order("created_at") : { data: [] };
   return {
     masterAdmin: Boolean(adminRole),
-    passkeys: passkeys ?? [],
     hostname: market.host,
     hostMarket: market.slug,
     boundToThisMarket: bound?.market_id === market.id,

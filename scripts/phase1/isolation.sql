@@ -233,9 +233,9 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM public.market_domains d JOIN public.markets m ON m.id=d.market_id WHERE m.slug='flm' AND d.hostname='www.forleasemanager.com' AND d.role='redirect') THEN
     RAISE EXCEPTION 'FAIL 25: management domain configuration'; END IF;
 
-  -- 26. passkeys, challenges, grants and audit events are not browser-readable
+  -- 26. security challenges, grants and audit events are not browser-readable
   SET LOCAL ROLE anon;
-  BEGIN SELECT count(*) FROM public.admin_passkeys INTO n; RAISE EXCEPTION 'FAIL 26a: anon reads passkeys';
+  BEGIN SELECT count(*) FROM public.admin_security_grants INTO n; RAISE EXCEPTION 'FAIL 26a: anon reads security grants';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN SELECT count(*) FROM public.admin_security_challenges INTO n; RAISE EXCEPTION 'FAIL 26b: anon reads security challenges';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;

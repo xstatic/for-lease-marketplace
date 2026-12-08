@@ -6,7 +6,7 @@ import {
   accountStatus, consumeAction, requestJoin, requestRecovery, requestSignup, sessionIdOf, signInOnMarket,
 } from "./account.server";
 import { ACCOUNT_TYPES } from "./market-rules";
-import { requireDomainSession } from "./domain-session.server";
+import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
 import { SESSION_COOKIE } from "./session-rules";
 import { setSessionCookie } from "./session-cookie.server";
 
@@ -16,9 +16,9 @@ const choice = z
   .refine((v) => !v.isLicensedAgent || v.accountType === "landlord", { message: "Licensed designation is for Landlord accounts only" });
 
 export const signIn = createServerFn({ method: "POST" })
-  .inputValidator((d) => creds.extend({ mfaGrantId: z.string().uuid().optional() }).parse(d))
+  .inputValidator((d) => creds.parse(d))
   .handler(async ({ data }) => {
-    const r = await signInOnMarket(getRequest().url, data.email, data.password, data.mfaGrantId);
+    const r = await signInOnMarket(getRequest().url, data.email, data.password);
     if ("session" in r && r.session) setSessionCookie(r.session.accessToken);
     return r;
   });
@@ -83,10 +83,8 @@ export const signOutLocal = createServerFn({ method: "POST" })
   });
 
 export const signOutNetwork = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth, requireDomainSession])
+  .middleware([requireSupabaseAuth, requireDomainSession, requireMasterAdmin])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "master_admin" });
-    if (!isAdmin) throw new Error("Forbidden");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("session_markets")
       .update({ revoked_at: new Date().toISOString() })

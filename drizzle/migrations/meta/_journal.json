@@ -71,6 +71,13 @@
       "when": 1796765934485,
       "tag": "0009_lock_down_gate1_authentication_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796771995719,
+      "tag": "0010_deprecate_passkeys_mfa",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,7 @@ use the editor.
 - Public listing reads go through server code with the admin client, filtered by the hostname's market; browsers get no anon access. Why: strict market compartmentalization.
 
 ## Server bootstrap
-- Await `reflect-metadata/lite` before importing the SSR handler; import it first in the passkey server module. Why: WebAuthn requires metadata during initialization, and explicit sequencing keeps startup failures catchable in production.
-- Keep metadata in a higher-priority standalone vendor group via `nitro.config.ts`. Why: recursive production grouping otherwise pulls WebAuthn into the polyfill import and evaluates it first.
+- No MFA/passkeys/WebAuthn (deferred by PRD v1.5); sensitive admin operations use action-scoped emailed codes in `src/lib/step-up.server.ts` (actions in `step-up-rules.ts`). Why: email step-up is required, login MFA is out of MVP.
+- FLM password recovery reuses the regional `email_actions` flow, limited to the designated Master Admin email and recovery kind on the management host. Why: one host-bound single-use recovery path.
+- The FLM homepage uses the scoped `.theme-command` tokens in `src/styles.css` (dark charcoal + golden yellow). Why: Executive Command Center styling without affecting regional sites.
 - Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.

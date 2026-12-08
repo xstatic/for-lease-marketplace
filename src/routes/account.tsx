@@ -5,8 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   clearSessionCookie, getAccountStatus, joinMarket, requestPasswordReset, signIn, signOutLocal, signOutNetwork, signUp,
 } from "@/lib/account.functions";
-import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in";
-import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/market-rules";
 
 export const Route = createFileRoute("/account")({
@@ -44,7 +42,6 @@ function AccountPage() {
   const doJoin = useServerFn(joinMarket), loadStatus = useServerFn(getAccountStatus);
   const clearCookie = useServerFn(clearSessionCookie);
   const localSignOut = useServerFn(signOutLocal), networkSignOut = useServerFn(signOutNetwork);
-  const passkeySignIn = usePasskeySignIn();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState(""), [password, setPassword] = useState("");
   const [type, setType] = useState<AccountType>("renter"), [licensed, setLicensed] = useState(false);
@@ -78,8 +75,7 @@ function AccountPage() {
   const onSubmit = run(async () => {
     if (mode === "reset") { setMsg((await doReset({ data: { email } })).message); return; }
     if (mode === "signup") { setMsg((await doSignUp({ data: { email, password, ...choice } })).message); return; }
-    const mfa = await passkeySignIn(email);
-    const r = await doSignIn({ data: { email, password, ...mfa } });
+    const r = await doSignIn({ data: { email, password } });
     if ("error" in r) { setMsg(r.error ?? ""); return; }
     await supabase.auth.setSession({ access_token: r.session.accessToken, refresh_token: r.session.refreshToken });
     setMsg(r.session.member ? "Signed in." : "Signed in. You don't have an account on this market yet.");
@@ -129,9 +125,6 @@ function AccountPage() {
                 <AccountTypeFields type={type} licensed={licensed} onType={setType} onLicensed={setLicensed} />
                 <button className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" type="submit" disabled={busy}>Join this market</button>
               </form>
-            )}
-            {status.masterAdmin && (
-              <AdminSecurityPanel hostname={status.hostname} passkeys={status.passkeys} onChanged={refresh} />
             )}
             <div className="flex flex-wrap gap-2">
               <button className="rounded border border-border px-4 py-2" onClick={run(async () => {

@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { adminSessionFromCookie, isMasterAdmin } from "./domain-session.server";
 import { hostnameFromUrl, lookupHost } from "./market.server";
-import { anonClient, finishSession } from "./account.server";
+import { anonClient, finishSession, MANAGEMENT_ADMIN_EMAIL } from "./account.server";
 import { managementDirectoryOrder } from "./session-rules";
 
 export type ManagementDirectoryItem = {
@@ -59,15 +59,13 @@ export async function managementHomepage(request: Request) {
   };
 }
 
-export async function signInManagement(requestUrl: string, email: string, password: string, mfaGrantId?: string) {
+export async function signInManagement(requestUrl: string, email: string, password: string) {
   const { market } = await requireManagementHost(requestUrl);
   const normalized = email.trim().toLowerCase();
-  if (normalized !== "admin@forleasemanager.com") return { error: "Email or password is incorrect." } as const;
+  if (normalized !== MANAGEMENT_ADMIN_EMAIL) return { error: "Email or password is incorrect." } as const;
   const { data, error } = await anonClient().auth.signInWithPassword({ email: normalized, password });
   if (error || !data.session) return { error: "Email or password is incorrect, or the email isn't confirmed." } as const;
   if (!(await isMasterAdmin(data.session.user.id))) return { error: "This account is not authorized for Master Admin access." } as const;
-  const { consumeRequiredLoginGrant } = await import("./passkey.server");
-  await consumeRequiredLoginGrant(requestUrl, normalized, data.session.user.id, mfaGrantId);
   return { session: await finishSession(data.session, market.id, market.slug) } as const;
 }
 
@@ -80,13 +78,6 @@ export async function managementAdminAccount(request: Request) {
   }
   const session = await adminSessionFromCookie(request);
   if (!session || session.market.id !== host.market.id) return null;
-  const [{ data: user }, { listPasskeys }] = await Promise.all([
-    supabaseAdmin.auth.admin.getUserById(session.userId),
-    import("./passkey.server"),
-  ]);
-  return {
-    email: user.user?.email ?? "Master Admin",
-    hostname: host.hostname,
-    passkeys: await listPasskeys(session),
-  };
+  const { data: user } = await supabaseAdmin.auth.admin.getUserById(session.userId);
+  return { email: user.user?.email ?? "Master Admin", hostname: host.hostname };
 }

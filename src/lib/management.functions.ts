@@ -10,11 +10,10 @@ export const getManagementHomepage = createServerFn({ method: "GET" }).handler(a
 export const signInManagement = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     email: z.string().trim().email().max(254), password: z.string().min(8).max(128),
-    mfaGrantId: z.string().uuid().optional(),
   }).parse(d))
   .handler(async ({ data }) => {
     const { signInManagement } = await import("./management.server");
-    const result = await signInManagement(getRequest().url, data.email, data.password, data.mfaGrantId);
+    const result = await signInManagement(getRequest().url, data.email, data.password);
     if ("session" in result && result.session) {
       const { setSessionCookie } = await import("./session-cookie.server");
       setSessionCookie(result.session.accessToken);

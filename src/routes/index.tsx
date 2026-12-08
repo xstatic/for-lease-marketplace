@@ -22,7 +22,7 @@ export const Route = createFileRoute("/")({
   head: ({ loaderData }) => {
     if (loaderData?.management) {
       const title = "For Lease Manager";
-      const description = "Master Admin access and the regional marketplace directory.";
+      const description = "Sign in to For Lease Manager and browse the regional marketplace directory.";
       return {
         meta: [
           { title }, { name: "description", content: description },

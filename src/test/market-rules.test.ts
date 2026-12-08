@@ -22,9 +22,10 @@ describe("management domain paths", () => {
   it("allows the public login and Master Admin security page", () => {
     expect(isManagementPathAllowed("/")).toBe(true);
     expect(isManagementPathAllowed("/admin/account")).toBe(true);
+    expect(isManagementPathAllowed("/auth/confirm")).toBe(true); // FLM password recovery links
   });
   it("does not expose regional registration, listings, or diagnostics", () => {
-    for (const path of ["/account", "/auth/confirm", "/search", "/saved", "/l/example", "/poc-check"])
+    for (const path of ["/account", "/search", "/saved", "/l/example", "/poc-check"])
       expect(isManagementPathAllowed(path)).toBe(false);
   });
 });

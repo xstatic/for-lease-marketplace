@@ -9,18 +9,10 @@ type ServerEntry = {
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
-export async function initializeServerMetadata(): Promise<void> {
-  await import("reflect-metadata/lite");
-  if (typeof Reflect.getMetadata !== "function") {
-    throw new Error("Server metadata initialization failed");
-  }
-}
 
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
     serverEntryPromise = (async () => {
-      // Await the polyfill before evaluating any SSR dependency chunks.
-      await initializeServerMetadata();
       const m = await import("@tanstack/react-start/server-entry");
       return (m.default ?? m) as ServerEntry;
     })();
