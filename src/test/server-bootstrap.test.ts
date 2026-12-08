@@ -1,8 +1,9 @@
-import "../server";
+import { initializeServerMetadata } from "../server";
 import { describe, expect, it } from "vitest";
 
 describe("production metadata bootstrap", () => {
   it("provides working metadata before loading the WebAuthn server dependency", async () => {
+    await initializeServerMetadata();
     const target = {};
     expect(typeof Reflect.getMetadata).toBe("function");
     Reflect.defineMetadata("bootstrap-check", 42, target);
