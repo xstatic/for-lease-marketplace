@@ -53,8 +53,16 @@ function AccountPage() {
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
-    setStatus(data.session ? await loadStatus() : null);
-  }, [loadStatus]);
+    if (!data.session) { setStatus(null); return; }
+    try {
+      setStatus(await loadStatus());
+    } catch {
+      await supabase.auth.signOut({ scope: "local" });
+      await clearCookie();
+      setStatus(null);
+      setMsg("Your domain session is no longer active. Please sign in again.");
+    }
+  }, [loadStatus, clearCookie]);
 
   useEffect(() => {
     void refresh().finally(() => setInitializing(false));

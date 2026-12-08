@@ -25,15 +25,16 @@
 - [x] Retain leased/expired saved listings with unavailable labels
 - [x] Use only listing-associated gallery images with adaptive layouts
 - [x] Regression tests and Gate 3 acceptance documentation (42 automated + 22 database checks passed)
-- [ ] Final owner UAT and Gate 3 acceptance (owner review required)
+- [x] Final owner UAT and Gate 3 acceptance (both markets approved)
 
 ## Master Admin & Operations Gate 1 — authorized December 8, 2026
-- [ ] ForLeaseManager.com primary/www routing as a dedicated management domain
-- [ ] Public management login and data-driven Live/upcoming market directory
-- [ ] Independent per-domain sessions with rolling 30-day inactivity expiry
-- [ ] Optional passkey MFA, action-scoped email step-up, local/network sign-out
-- [ ] Correct authenticated /account initialization without weakening session binding
-- [ ] Regression, security and acceptance evidence; owner real-domain UAT
+- [x] ForLeaseManager.com primary/www routing as a dedicated management domain
+- [x] Public management login and data-driven Live/upcoming market directory
+- [x] Independent per-domain sessions with rolling 30-day inactivity expiry
+- [x] Optional passkey MFA, action-scoped email step-up, local/network sign-out
+- [x] Correct authenticated /account initialization without weakening session binding
+- [x] 51 automated tests, 26 rollback database checks, clean typecheck/build and local real-host browser checks
+- [ ] Owner real-domain sign-in, passkey/email, persistence and sign-out UAT after publishing
 
 ## Later gates (not authorized)
 - Gate 2: regional administrative toolbar and contextual editing
@@ -43,6 +44,5 @@
 - Pending detail eligibility must require previous publication and PRD eligibility; address corrections must remain available to Master Admin when editing is developed
 - Actual listing editing geographic validation; no temporary interface
 - Authorized real imagery and geographic boundaries before launch; current inventory/images and boundaries are test-only
-- Account login-form flash deferred to account dashboard development
-- ForLeaseManager.com/MFA/SSO/network-wide sign-out deferred to Master Admin & Operations
+- SSO remains deferred to Future Roadmap under PRD v1.4; independent domain sessions are the MVP architecture
 - Signed-in regional correction UAT is blocked for automation by missing session_id in test-tool sessions; owner verification required

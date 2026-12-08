@@ -1,0 +1,54 @@
+# ForLeaseManager.com — Gate 1 Acceptance Record
+
+Date: 2026-12-08  
+Scope: Notion PRD v1.4, Master Admin & Operations Gate 1 only.
+
+## Implemented
+
+- Added `forleasemanager.com` as a dedicated management host and `www.forleasemanager.com` as its redirect host. It is not a geographic market and has no geographic boundary.
+- Public homepage has the plain “For Lease Manager” heading, centered Master Admin email/password form, no registration or password-reset flow, and a database-driven regional marketplace directory.
+- Directory includes Live markets as full-color primary-domain links and Being Provisioned/Prelaunch markets as muted, non-clickable “New Market Coming Soon!” tiles. Live sorts first, then alphabetical groups. Suspended/Archived are omitted. Coverage appears when local areas are configured.
+- Removed the obsolete, unconnected `POC Test Market` configuration so it cannot appear publicly. Daytona Beach, Miami Beach, POC diagnostic pages, and regression infrastructure remain.
+- Only the designated `admin@forleasemanager.com` identity with the protected `master_admin` role can sign in on the management host. No SSO, cross-domain cookies, or automatic cross-domain session provisioning were introduced.
+- Existing regional authentication remains available. Regional signup/recovery/listing functions reject the management host.
+- Sessions are independent per domain and bound through `session_markets`. HttpOnly `fl_at` cookies now use a 30-day lifetime; authenticated visits renew `last_active_at`. Database access rejects sessions at 30 days of inactivity or after revocation.
+- Added local sign-out and Master Admin network-wide sign-out. Local sign-out revokes the current domain binding. Network sign-out revokes every domain binding and calls global authentication sign-out. Existing access tokens cannot retain protected database access after revocation.
+- Added optional SimpleWebAuthn passkeys, scoped to each exact domain. Once enrolled on a domain, a new password sign-in there requires a single-use, five-minute passkey grant. Touch ID/platform authenticators are supported through WebAuthn user verification.
+- Passkey addition/removal requires an action- and resource-scoped, single-use six-digit email verification grant. Codes expire in five minutes; attempts and requests are throttled. Security events and passkey-change notifications are recorded/sent server-side.
+- Authentication tables are server-only: anonymous and authenticated browser table privileges were explicitly revoked; RLS remains enabled.
+- `/account` now has an explicit initialization state, so the login form is not rendered while existing session status is resolving.
+- Added a minimal `/admin/account` security landing page for session and passkey management. The full dashboard remains Gate 3; the regional toolbar and contextual editing remain Gate 2.
+
+## Test evidence
+
+- **51/51 automated tests passed** across nine files, including the previous 43 regressions and new session expiration, directory ordering, management-path, and route tests.
+- **26/26 database isolation checks passed** in the permanent rollback suite. New checks prove expired sessions and revoked sessions receive no market context, the management mapping is non-geographic and correctly configured, and anonymous browsers cannot read passkeys, challenges, grants, or security events.
+- An initial suite run identified inherited anonymous table privileges. Migration `0009_lock_down_gate1_authentication_tables.sql` revoked them; focused privilege checks and then the complete 26-check suite passed.
+- Typecheck passes. The latest preview build entry is `build OK`.
+- Chromium acceptance used the real management hostname against the local server:
+  - Homepage title/heading and centered sign-in rendered.
+  - Exactly two current regional tiles rendered, Daytona Beach then Miami Beach, both non-clickable and marked coming soon.
+  - No registration control appeared; unauthorized credentials were rejected and no `fl_at` cookie was created.
+  - `/account` on the management host returned 404; unauthenticated `/admin/account` returned to `/`.
+  - `www` returned one 301 to the apex with path and query preserved.
+  - Management responses retained `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow, noarchive`.
+  - Mobile 390px layout had no horizontal overflow; desktop and mobile screenshots were inspected. No browser page errors occurred.
+  - Regional `/account` sign-in remained reachable and the anonymous Prelaunch homepage remained blocked.
+- Domain checks report both management hostnames connected. Resend reports `forleasemanager.com`, `daytonabeachforlease.com`, and `miamibeachforlease.com` verified with sending enabled.
+
+## Outstanding owner validation
+
+Tooling does not have the owner’s Master Admin password, email inbox, or authenticator. After publishing, the owner should verify:
+
+1. Sign in at `https://forleasemanager.com/` and confirm the temporary Gate 1 security page loads without the login form flashing.
+2. Add a passkey using the emailed six-digit code; confirm the sender is **For Lease Manager `<no-reply@forleasemanager.com>`**. Complete Touch ID/WebAuthn, sign out, and confirm the next new sign-in requires that passkey.
+3. Confirm valid sessions survive a browser restart. The rolling expiry boundary is automated-tested, but a real 30-day elapsed-time test has not been performed.
+4. On regional domains, sign in independently as Master Admin and confirm `/account` no longer briefly shows the login form.
+5. Exercise local sign-out and network-wide sign-out with sessions open on more than one domain; confirm every other domain session and outstanding protected request loses access immediately.
+6. Confirm the live `www` redirect and noindex response headers after publication.
+
+No Resend or DNS configuration remains required. No Gate 2 or Gate 3 functionality was implemented.
+
+## Recommendation
+
+**Gate 1 is implementation-complete and technically ready for owner UAT.** Formal acceptance should follow the real-domain sign-in, passkey, persistence, and sign-out checks above.
