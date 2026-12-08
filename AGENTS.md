@@ -58,4 +58,5 @@ use the editor.
 
 ## Server bootstrap
 - Await `reflect-metadata/lite` before importing the SSR handler; import it first in the passkey server module. Why: WebAuthn requires metadata during initialization, and explicit sequencing keeps startup failures catchable in production.
+- Keep metadata in a higher-priority standalone vendor group via `nitro.config.ts`. Why: recursive production grouping otherwise pulls WebAuthn into the polyfill import and evaluates it first.
 - Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.
