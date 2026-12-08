@@ -184,7 +184,10 @@ export async function verifySecurityCode(session: ActiveDomainSession, challenge
     .eq("id", challengeId).eq("user_id", session.userId).eq("rp_id", session.hostname).maybeSingle();
   if (!challenge || challenge.used_at || Date.parse(challenge.expires_at) <= Date.now() || challenge.attempts >= MAX_ATTEMPTS)
     throw new Error("This security code is expired or unavailable");
-  await supabaseAdmin.from("admin_security_challenges").update({ attempts: challenge.attempts + 1 }).eq("id", challenge.id);
+  const { data: attempt } = await supabaseAdmin.from("admin_security_challenges")
+    .update({ attempts: challenge.attempts + 1 }).eq("id", challenge.id)
+    .eq("attempts", challenge.attempts).lt("attempts", MAX_ATTEMPTS).select("attempts");
+  if (!attempt?.length) throw new Error("This security code is expired or unavailable");
   if (await hashCode(challenge.id, code) !== challenge.code_hash) throw new Error("The security code is incorrect");
   const { data: claimed } = await supabaseAdmin.from("admin_security_challenges")
     .update({ used_at: new Date().toISOString() }).eq("id", challenge.id).is("used_at", null).select("id");
@@ -230,6 +233,7 @@ export async function beginRegistration(session: ActiveDomainSession, grantId: s
 
 export async function finishRegistration(
   session: ActiveDomainSession,
+  requestUrl: string,
   challengeId: string,
   deviceName: string,
   response: RegistrationResponseJSON,
@@ -245,7 +249,7 @@ export async function finishRegistration(
   let verification;
   try {
     verification = await verifyRegistrationResponse({
-      response, expectedChallenge: challenge.challenge, expectedOrigin: new URL(`https://${session.hostname}`).origin,
+      response, expectedChallenge: challenge.challenge, expectedOrigin: new URL(requestUrl).origin,
       expectedRPID: session.hostname, requireUserVerification: true,
     });
   } catch {
@@ -261,8 +265,14 @@ export async function finishRegistration(
   if (error) throw new Error("This passkey is already registered or could not be saved");
   await recordSecurityEvent(session.userId, session.hostname, "passkey_added", { deviceName });
   const email = await adminEmail(session.userId);
-  await sendAdminEmail(session, email, "passkey added", "<p>A passkey was added to your Master Admin account on this domain.</p>", "A passkey was added to your Master Admin account on this domain.");
-  return { ok: true };
+  let notificationSent = true;
+  try {
+    await sendAdminEmail(session, email, "passkey added", "<p>A passkey was added to your Master Admin account on this domain.</p>", "A passkey was added to your Master Admin account on this domain.");
+  } catch (error) {
+    notificationSent = false;
+    console.error("Passkey-added security notification failed", error);
+  }
+  return { ok: true, notificationSent };
 }
 
 export async function listPasskeys(session: ActiveDomainSession) {
@@ -282,6 +292,12 @@ export async function removePasskey(session: ActiveDomainSession, grantId: strin
   if (error) throw new Error("Passkey could not be removed");
   await recordSecurityEvent(session.userId, session.hostname, "passkey_removed", { deviceName: credential.device_name });
   const email = await adminEmail(session.userId);
-  await sendAdminEmail(session, email, "passkey removed", "<p>A passkey was removed from your Master Admin account on this domain.</p>", "A passkey was removed from your Master Admin account on this domain.");
-  return { ok: true };
+  let notificationSent = true;
+  try {
+    await sendAdminEmail(session, email, "passkey removed", "<p>A passkey was removed from your Master Admin account on this domain.</p>", "A passkey was removed from your Master Admin account on this domain.");
+  } catch (error) {
+    notificationSent = false;
+    console.error("Passkey-removed security notification failed", error);
+  }
+  return { ok: true, notificationSent };
 }

@@ -77,7 +77,7 @@ export function ManagementHomepage({ data }: { data: ManagementHomepageData }) {
               const live = market.status === "live";
               const content = <>
                 <div className={live ? "text-foreground" : "text-muted-foreground grayscale"}>
-                  <MarketLogo domainLabel={new URL(`https://${market.hostname}`).hostname.replace(/^www\./, "")} shortName={market.name.replace(/ For Lease$/, "")} />
+                  <MarketLogo compact domainLabel={new URL(`https://${market.hostname}`).hostname.replace(/^www\./, "")} shortName={market.name.replace(/ For Lease$/, "")} />
                 </div>
                 <p className="mt-5 text-sm font-medium">{market.hostname}</p>
                 {market.coverage.length > 0 && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{market.coverage.join(" · ")}</p>}

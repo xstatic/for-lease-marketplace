@@ -55,7 +55,7 @@ export const completePasskeyEnrollment = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ challengeId: z.string().uuid(), deviceName: z.string().trim().min(1).max(60), response: jsonResponse }).parse(d))
   .handler(async ({ context, data }) => {
     const { finishRegistration } = await import("./passkey.server");
-    return finishRegistration(context.domainSession, data.challengeId, data.deviceName, data.response as never);
+    return finishRegistration(context.domainSession, getRequest().url, data.challengeId, data.deviceName, data.response as never);
   });
 
 export const removeAdminPasskey = createServerFn({ method: "POST" })

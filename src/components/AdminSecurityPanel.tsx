@@ -44,14 +44,16 @@ export function AdminSecurityPanel({ hostname, passkeys, onChanged }: { hostname
     try {
       const { grantId } = await verifyCode({ data: { challengeId: pending.challengeId, code } });
       if (pending.action === "passkey_remove" && pending.passkeyId) {
-        await removePasskey({ data: { grantId, passkeyId: pending.passkeyId } });
-        toast.success("Passkey removed.");
+        const result = await removePasskey({ data: { grantId, passkeyId: pending.passkeyId } });
+        if (result.notificationSent) toast.success("Passkey removed.");
+        else toast.warning("Passkey removed, but its security notification email could not be sent.");
       } else {
         const started = await beginEnrollment({ data: { grantId } });
         const { startRegistration } = await import("@simplewebauthn/browser");
         const response = await startRegistration({ optionsJSON: JSON.parse(started.options) });
-        await completeEnrollment({ data: { challengeId: started.challengeId, deviceName, response } });
-        toast.success("Passkey added. It will be required the next time you sign in on this domain.");
+        const result = await completeEnrollment({ data: { challengeId: started.challengeId, deviceName, response } });
+        if (result.notificationSent) toast.success("Passkey added. It will be required the next time you sign in on this domain.");
+        else toast.warning("Passkey added, but its security notification email could not be sent.");
       }
       setPending(null);
       await onChanged();
