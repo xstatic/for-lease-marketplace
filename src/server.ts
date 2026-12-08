@@ -1,4 +1,4 @@
-import "reflect-metadata";
+import "reflect-metadata/lite";
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";

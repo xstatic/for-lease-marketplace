@@ -57,5 +57,5 @@ use the editor.
 - Public listing reads go through server code with the admin client, filtered by the hostname's market; browsers get no anon access. Why: strict market compartmentalization.
 
 ## Server bootstrap
-- Import `reflect-metadata` before SSR and passkey dependencies in the server entry and passkey server module. Why: WebAuthn certificate dependencies require metadata during module initialization in production.
+- Import `reflect-metadata/lite` before SSR and passkey dependencies in the server entry and passkey server module. Why: WebAuthn certificate dependencies require metadata during initialization; the lite entry avoids legacy dynamic-code fallbacks in production.
 - Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.
