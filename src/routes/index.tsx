@@ -3,6 +3,7 @@ import { getMarketProbe } from "@/lib/market.functions";
 import { MarketPanel } from "@/components/MarketPanel";
 import { getHomepage } from "@/lib/homepage.functions";
 import { MarketHomepage } from "@/components/MarketHomepage";
+import hero from "@/assets/home/hero.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/")({
         { property: "og:type", content: "website" },
         ...(loaderData ? [{ property: "og:url", content: `https://${loaderData.hostname}/` }] : []),
         { name: "twitter:card", content: "summary" },
+        ...(loaderData?.homepage ? [{ property: "og:image", content: hero.url }, { name: "twitter:image", content: hero.url }] : []),
       ],
       links: loaderData ? [{ rel: "canonical", href: `https://${loaderData.hostname}/` }] : [],
     };

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
-import { applySearch, detailPubliclyVisible, paginate, searchEligible, type ListingCardData } from "./listing-rules";
+import { applySearch, detailPubliclyVisible, paginate, savedListingEligible, type ListingCardData } from "./listing-rules";
 
 const filtersSchema = z.object({
   category: z.string().max(20).optional(),
@@ -38,7 +38,7 @@ export const getListingDetail = createServerFn({ method: "GET" })
     if (!ctx) throw notFound();
     const { data: row, error } = await supabaseAdmin
       .from("listings")
-      .select(`${LISTING_CARD_SELECT}, description, is_mixed_use, attributes, published_at, expires_at, parent_id`)
+      .select(`${LISTING_CARD_SELECT}, description, is_mixed_use, attributes, expires_at, parent_id`)
       .eq("market_id", ctx.market.id)
       .eq("slug", data.slug)
       .maybeSingle();
@@ -76,15 +76,21 @@ export const getListingDetail = createServerFn({ method: "GET" })
     };
   });
 
-/** Saved / recently viewed listings by slug, limited to this host's market and active inventory. */
+/** Saved / recently viewed listings retain public unavailable inventory within this host's market. */
 export const getListingsBySlugs = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ slugs: z.array(z.string().min(1).max(200)).max(50) }).parse(d))
   .handler(async ({ data }) => {
-    const { servableMarket, marketChrome, activeListings } = await import("./public-market.server");
+    const { servableMarket, marketChrome, LISTING_CARD_SELECT, toCard } = await import("./public-market.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const ctx = await servableMarket(getRequest());
     if (!ctx) throw notFound();
-    const [chrome, rows] = await Promise.all([marketChrome(ctx.market, ctx.hostname), activeListings(ctx.market.id)]);
-    const bySlug = new Map(rows.filter(searchEligible).map((r) => [r.slug, r] as const));
+    const chrome = await marketChrome(ctx.market, ctx.hostname);
+    if (!data.slugs.length) return { chrome, listings: [] as ListingCardData[] };
+    const { data: rows, error } = await supabaseAdmin.from("listings").select(LISTING_CARD_SELECT)
+      .eq("market_id", ctx.market.id).in("slug", data.slugs);
+    if (error) throw new Error("Saved listings unavailable");
+    const visible = ((rows ?? []) as unknown as Parameters<typeof toCard>[0][]).filter(savedListingEligible).map(toCard);
+    const bySlug = new Map(visible.map((r) => [r.slug, r] as const));
     const listings = data.slugs.map((s) => bySlug.get(s)).filter((r): r is ListingCardData => Boolean(r));
     return { chrome, listings };
   });

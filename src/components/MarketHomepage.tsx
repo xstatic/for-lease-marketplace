@@ -10,6 +10,7 @@ import hero from "@/assets/home/hero.jpg.asset.json";
 import townhome from "@/assets/home/townhome.jpg.asset.json";
 import river from "@/assets/home/riverfront.jpg.asset.json";
 import retail from "@/assets/home/retail.jpg.asset.json";
+import { RateDisplayToggle } from "./RateDisplayToggle";
 
 export function MarketHomepage({ data }: { data: HomepageData }) {
   const [category, setCategory] = useState<"residential" | "commercial">("residential");
@@ -232,10 +233,11 @@ export function MarketHomepage({ data }: { data: HomepageData }) {
             const rows = listingsFor(cat).slice(0, 3);
             return (
               <section key={cat} id={cat} className="scroll-mt-6">
-                <div className="mb-5 flex items-end justify-between gap-4">
+                <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
                   <h2 className="font-display text-2xl font-bold sm:text-3xl">
                     Featured {cat === "residential" ? "Residential Rentals" : "Commercial Leases"}
                   </h2>
+                  {cat === "commercial" && <RateDisplayToggle />}
                   <Button variant="link" size="sm" asChild className="px-0">
                     <Link to="/search" search={{ category: cat }}>
                       View All {cat === "residential" ? "Residential" : "Commercial"}
@@ -272,7 +274,7 @@ export function MarketHomepage({ data }: { data: HomepageData }) {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {(NEIGHBORHOODS[data.chrome.slug] ?? []).map((name, i) => ({
                 name,
-                image: [hero, townhome, river, retail][i % 4]!,
+                image: [hero, townhome, river, retail][i % 4] ?? hero,
               })).map((n) => (
                 <figure key={n.name} className="relative aspect-[4/5] overflow-hidden rounded-md">
                   <img

@@ -1,10 +1,11 @@
 import { BedDouble, Bath, Square, MapPin, Building2, Heart } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import type { ListingCardData } from "@/lib/listing-rules";
+import { listingUnavailable, type ListingCardData } from "@/lib/listing-rules";
 import { formatArrangement } from "@/lib/homepage-rules";
 import { useFavorites } from "@/hooks/use-saved-listings";
 import { listingPhoto } from "./listing-photos";
 import { Button } from "./ui/button";
+import { useRateDisplay } from "@/hooks/use-rate-display";
 export function PropertyCard({
   listing,
   highlighted = false,
@@ -17,7 +18,8 @@ export function PropertyCard({
   const a = listing.listing_arrangements;
   const { isFavorite, toggle } = useFavorites();
   const saved = isFavorite(listing.slug);
-  const photo = listingPhoto(listing.property_type);
+  const { period } = useRateDisplay();
+  const photo = listing.photos?.[0]?.url ?? listingPhoto(listing.property_type);
   return (
     <article
       onMouseEnter={() => onHover?.(listing.id)}
@@ -59,13 +61,14 @@ export function PropertyCard({
                   : "text-xs font-semibold text-muted-foreground"
               }
             >
-              {formatArrangement(term)}
+              {formatArrangement(term, listing.category === "commercial" ? period : undefined)}
               <span className="ml-2 text-[10px] font-normal capitalize">
                 {term.arrangement_type.replaceAll("_", " ")}
               </span>
             </p>
           ))}
         </div>
+        {listingUnavailable(listing) && <p className="mt-2 text-xs font-bold text-muted-foreground" role="status">Unavailable · <span className="capitalize">{listing.status}</span></p>}
         <h3 className="mt-2 text-sm font-semibold">
           <Link
             to="/l/$slug"

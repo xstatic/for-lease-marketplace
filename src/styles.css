@@ -8,6 +8,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -208,4 +209,12 @@
 .map-pill-active {
   background: var(--marine, var(--foreground));
   transform: scale(1.12);
+}
+
+.maplibregl-ctrl-group {
+  background: var(--background);
+}
+.maplibregl-ctrl-attrib {
+  background: var(--background);
+  color: var(--foreground);
 }

@@ -7,7 +7,7 @@ import { confirmLink } from "@/lib/account.functions";
 export const Route = createFileRoute("/auth/confirm")({
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({ a: typeof s["a"] === "string" ? s["a"] : "" }),
-  head: () => ({ meta: [{ title: "Confirm" }, { name: "description", content: "Confirm your email link." }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Confirm Regional Marketplace Email" }, { name: "description", content: "Confirm your regional rental marketplace email link." }, { property: "og:title", content: "Confirm Regional Marketplace Email" }, { property: "og:description", content: "Confirm your regional rental marketplace email link." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: Confirm,
 });
 

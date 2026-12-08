@@ -1,6 +1,6 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
-import { BedDouble, Bath, Square, Building2, MapPin, Heart, Check, Images, ArrowRight, ChevronRight } from "lucide-react";
+import { BedDouble, Bath, Square, Building2, MapPin, Heart, Check, ArrowRight, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getListingDetail } from "@/lib/listings.functions";
 import { formatArrangement } from "@/lib/homepage-rules";
@@ -8,10 +8,11 @@ import { inquiryAllowed, pillLabel } from "@/lib/listing-rules";
 import { useFavorites, useRecentlyViewed } from "@/hooks/use-saved-listings";
 import { SiteHeader, SiteFooter } from "@/components/SiteChrome";
 import { PropertyCard } from "@/components/PropertyCard";
-import { galleryPhotos } from "@/components/listing-photos";
+import { ListingGallery } from "@/components/ListingGallery";
+import { RateDisplayToggle } from "@/components/RateDisplayToggle";
+import { useRateDisplay } from "@/hooks/use-rate-display";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 
 const ListingMap = lazy(() => import("@/components/ListingMap"));
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/l/$slug")({
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
         { name: "twitter:card", content: "summary" },
+        ...(l.photos?.[0]?.url ? [{ property: "og:image", content: l.photos[0].url }, { name: "twitter:image", content: l.photos[0].url }] : []),
       ],
       links: [{ rel: "canonical", href: url }],
     };
@@ -54,7 +56,7 @@ function ListingPage() {
   const { chrome, listing: l, children, parent } = Route.useLoaderData();
   const { isFavorite, toggle } = useFavorites();
   const { record } = useRecentlyViewed();
-  const photos = galleryPhotos(l.property_type);
+  const { period } = useRateDisplay();
   const saved = isFavorite(l.slug);
   useEffect(() => {
     if (l.status === "active") record(l.slug);
@@ -103,26 +105,8 @@ function ListingPage() {
           </p>
         )}
 
-        <Dialog>
-          <div className="relative mt-5 grid gap-2 overflow-hidden rounded-md sm:h-[420px] sm:grid-cols-4 sm:grid-rows-2">
-            <img src={photos[0]} alt={`Illustrative photo for ${l.title}`} fetchPriority="high" className="aspect-[1.6] h-full w-full object-cover sm:col-span-2 sm:row-span-2 sm:aspect-auto" />
-            {photos.slice(1, 5).map((src, i) => (
-              <img key={src} src={src} alt={`Illustrative photo ${i + 2}`} className="hidden h-full w-full object-cover sm:block" />
-            ))}
-            <DialogTrigger asChild>
-              <Button variant="secondary" size="sm" className="absolute bottom-3 right-3 bg-background/95">
-                <Images />View All Photos
-              </Button>
-            </DialogTrigger>
-          </div>
-          <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
-            <DialogTitle>Photos — {l.title}</DialogTitle>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {photos.map((src, i) => <img key={src} src={src} alt={`Illustrative photo ${i + 1}`} loading="lazy" className="w-full rounded object-cover" />)}
-            </div>
-          </DialogContent>
-        </Dialog>
-        {l.is_test_inventory && <p className="mt-2 text-[10px] text-muted-foreground">Fictional test inventory · Illustrative images</p>}
+        <ListingGallery photos={l.photos ?? []} title={l.title} />
+        {l.is_test_inventory && <p className="mt-2 text-[10px] text-muted-foreground">Fictional test inventory</p>}
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0">
@@ -163,7 +147,7 @@ function ListingPage() {
                 <p className="mt-2 text-sm text-muted-foreground">{address}</p>
                 {l.lat !== null && l.lng !== null && (
                   <div className="mt-3 h-72 overflow-hidden rounded-md border border-border">
-                    <MiniMap id={l.id} slug={l.slug} lat={l.lat} lng={l.lng} label={pillLabel(l)} title={l.title} />
+                    <MiniMap id={l.id} slug={l.slug} lat={l.lat} lng={l.lng} label={pillLabel(l, period)} title={l.title} />
                   </div>
                 )}
               </TabsContent>
@@ -173,7 +157,7 @@ function ListingPage() {
                   {l.listing_arrangements.map((a, i) => (
                     <li key={`${a.arrangement_type}-${i}`} className="rounded-md border border-border p-3">
                       <p className="font-semibold capitalize">{a.arrangement_type.replaceAll("_", " ")}</p>
-                      <p className="text-muted-foreground">{formatArrangement(a)}</p>
+                      <p className="text-muted-foreground">Advertised rate: {formatArrangement(a)}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {a.min_term_months ? `Minimum term ${a.min_term_months} months. ` : ""}
                         {a.max_term_months ? `Maximum term ${a.max_term_months} months. ` : ""}
@@ -199,9 +183,10 @@ function ListingPage() {
 
           <aside className="space-y-5 lg:sticky lg:top-5 lg:self-start">
             <div className="rounded-md border border-border bg-card p-5 shadow-property">
+              {l.category === "commercial" && <div className="mb-4"><RateDisplayToggle /></div>}
               {l.listing_arrangements.map((a, i) => (
                 <p key={`${a.arrangement_type}-${i}`} className={i === 0 ? "text-2xl font-bold" : "mt-1 text-sm font-semibold text-muted-foreground"}>
-                  {formatArrangement(a)}
+                  {formatArrangement(a, l.category === "commercial" ? period : undefined)}
                   <span className="ml-2 text-xs font-normal capitalize text-muted-foreground">{a.arrangement_type.replaceAll("_", " ")}</span>
                 </p>
               ))}
@@ -211,7 +196,7 @@ function ListingPage() {
             </div>
             {l.lat !== null && l.lng !== null && (
               <div className="overflow-hidden rounded-md border border-border bg-card">
-                <div className="h-44"><MiniMap id={l.id} slug={l.slug} lat={l.lat} lng={l.lng} label={pillLabel(l)} title={l.title} /></div>
+                <div className="h-44"><MiniMap id={l.id} slug={l.slug} lat={l.lat} lng={l.lng} label={pillLabel(l, period)} title={l.title} /></div>
                 <div className="flex items-center justify-between p-3 text-xs">
                   <span className="font-semibold">{l.city}, {l.state}</span>
                   <Link to="/search" search={{ category: l.category }} className="flex items-center gap-1 font-semibold text-primary">View on Map <ArrowRight className="size-3" /></Link>

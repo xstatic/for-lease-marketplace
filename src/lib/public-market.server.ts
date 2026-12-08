@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hostnameFromUrl, resolveMarketByHostname, type ResolvedMarket } from "./market.server";
 import { directoryEligible } from "./homepage-rules";
-import { marketBranding, parsePoint, type ListingCardData, type MarketChrome } from "./listing-rules";
+import { associatedPhotos, marketBranding, parsePoint, type ListingCardData, type MarketChrome } from "./listing-rules";
 export type { MarketChrome };
 
 
@@ -38,20 +38,24 @@ export async function marketChrome(market: ResolvedMarket, hostname: string): Pr
 }
 
 export const LISTING_CARD_SELECT =
-  "id, slug, title, street_address, unit, city, state, postal_code, category, property_type, status, node_type, is_claimed, is_featured, is_test_inventory, bedrooms, bathrooms, square_feet, created_at, location, listing_arrangements(arrangement_type, price_amount, price_basis, billing_period, lease_structure, is_active, security_deposit, min_term_months, max_term_months, available_from, sort_order)";
+  "id, market_id, slug, title, street_address, unit, city, state, postal_code, category, property_type, status, published_at, node_type, is_claimed, is_featured, is_test_inventory, bedrooms, bathrooms, square_feet, created_at, location, listing_media(listing_id, market_id, storage_path, caption, is_cover, sort_order), listing_arrangements(arrangement_type, price_amount, price_basis, billing_period, lease_structure, is_active, security_deposit, min_term_months, max_term_months, available_from, sort_order)";
 
 type RawCard = Omit<ListingCardData, "lat" | "lng" | "listing_arrangements"> & {
   location: unknown;
+  market_id: string;
+  published_at: string | null;
+  listing_media: Parameters<typeof associatedPhotos>[0];
   listing_arrangements: (ListingCardData["listing_arrangements"][number] & { sort_order: number })[];
 };
 
 export function toCard(row: RawCard): ListingCardData {
-  const { location, listing_arrangements, ...rest } = row;
+  const { location, listing_arrangements, listing_media, market_id, published_at: _publishedAt, ...rest } = row;
   const point = parsePoint(location);
   return {
     ...rest,
     lat: point?.lat ?? null,
     lng: point?.lng ?? null,
+    photos: associatedPhotos(listing_media ?? [], row.id, market_id),
     listing_arrangements: [...listing_arrangements]
       .filter((a) => a.is_active)
       .sort((a, b) => a.sort_order - b.sort_order)

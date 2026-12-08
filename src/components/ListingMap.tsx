@@ -1,17 +1,13 @@
-import { useEffect, useRef } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useEffect, useRef, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import * as maplibregl from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { Button } from "./ui/button";
 
 export type MapPin = { id: string; slug: string; lat: number; lng: number; label: string; title: string };
 
-/** Interactive map with price pills (Leaflet + OpenStreetMap tiles; browser only). */
-export default function ListingMap({
-  pins,
-  highlightedId = null,
-  onSelect,
-  zoom = 12,
-  interactive = true,
-}: {
+/** Browser-only module, dynamically imported behind ClientOnly by every caller. */
+export default function ListingMap({ pins, highlightedId = null, onSelect, zoom = 12, interactive = true }: {
   pins: MapPin[];
   highlightedId?: string | null;
   onSelect?: (slug: string) => void;
@@ -19,25 +15,35 @@ export default function ListingMap({
   interactive?: boolean;
 }) {
   const el = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const layer = useRef<L.LayerGroup | null>(null);
-  const markers = useRef(new Map<string, L.Marker>());
+  const map = useRef<maplibregl.Map | null>(null);
+  const markers = useRef(new Map<string, { marker: maplibregl.Marker; root: Root }>());
+  const geometry = useRef("");
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!el.current) return;
-    const m = L.map(el.current, { scrollWheelZoom: interactive, dragging: interactive, zoomControl: interactive });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(m);
+    maplibregl.setWorkerUrl(workerUrl);
+    const m = new maplibregl.Map({
+      container: el.current,
+      style: "https://tiles.openfreemap.org/styles/positron",
+      center: [-81.5, 27.5], zoom: 6,
+      interactive,
+      attributionControl: { compact: true },
+    });
+    if (interactive) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    m.on("load", () => { el.current?.setAttribute("data-map-loaded", "true"); setFailed(false); });
+    m.on("error", () => setFailed(true));
     map.current = m;
-    layer.current = L.layerGroup().addTo(m);
-    const ro = new ResizeObserver(() => m.invalidateSize());
+    geometry.current = "";
+    const ro = new ResizeObserver(() => m.resize());
     ro.observe(el.current);
+    const entries = markers.current;
     return () => {
       ro.disconnect();
+      entries.forEach(({ root, marker }) => { root.unmount(); marker.remove(); });
+      entries.clear();
       m.remove();
       map.current = null;
     };
@@ -45,34 +51,43 @@ export default function ListingMap({
 
   useEffect(() => {
     const m = map.current;
-    const g = layer.current;
-    if (!m || !g) return;
-    g.clearLayers();
-    markers.current.clear();
-    for (const p of pins) {
-      const icon = L.divIcon({
-        className: "",
-        html: `<span class="map-pill" data-testid="map-pill">${p.label.replace(/[<>&"]/g, "")}</span>`,
-        iconSize: undefined,
-        iconAnchor: [28, 14],
-      });
-      const marker = L.marker([p.lat, p.lng], { icon, title: p.title, keyboard: true, riseOnHover: true });
-      marker.on("click", () => onSelectRef.current?.(p.slug));
-      marker.addTo(g);
-      markers.current.set(p.id, marker);
-    }
-    if (pins.length === 1) m.setView([pins[0]!.lat, pins[0]!.lng], zoom);
-    else if (pins.length > 1) m.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng])), { padding: [48, 48], maxZoom: 14 });
-    else m.setView([27.5, -81.5], 6);
-  }, [pins, zoom]);
-
-  useEffect(() => {
-    markers.current.forEach((mk, id) => {
-      const node = mk.getElement()?.querySelector(".map-pill");
-      node?.classList.toggle("map-pill-active", id === highlightedId);
-      mk.setZIndexOffset(id === highlightedId ? 1000 : 0);
+    if (!m) return;
+    const ids = new Set(pins.map((p) => p.id));
+    markers.current.forEach((entry, id) => {
+      if (!ids.has(id)) { entry.root.unmount(); entry.marker.remove(); markers.current.delete(id); }
     });
-  }, [highlightedId, pins]);
+    for (const p of pins) {
+      let entry = markers.current.get(p.id);
+      if (!entry) {
+        const node = document.createElement("div");
+        const root = createRoot(node);
+        const marker = new maplibregl.Marker({ element: node }).setLngLat([p.lng, p.lat]).addTo(m);
+        entry = { marker, root };
+        markers.current.set(p.id, entry);
+      }
+      entry.marker.setLngLat([p.lng, p.lat]);
+      entry.root.render(
+        <Button size="sm" data-testid="map-pill" aria-label={`${p.title}: ${p.label}`} title={p.title}
+          className={`map-pill ${p.id === highlightedId ? "map-pill-active" : ""}`}
+          onClick={() => onSelectRef.current?.(p.slug)}>{p.label}</Button>,
+      );
+      entry.marker.getElement().style.zIndex = p.id === highlightedId ? "10" : "0";
+    }
+    // Labels/highlighting must never reset a user's zoom or pan.
+    const signature = JSON.stringify([zoom, pins.map((p) => [p.id, p.lng, p.lat])]);
+    if (geometry.current !== signature) {
+      geometry.current = signature;
+      const first = pins[0];
+      if (first && pins.length === 1) m.jumpTo({ center: [first.lng, first.lat], zoom });
+      else if (first) {
+        const bounds = new maplibregl.LngLatBounds([first.lng, first.lat], [first.lng, first.lat]);
+        pins.forEach((p) => bounds.extend([p.lng, p.lat]));
+        m.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+      } else m.jumpTo({ center: [-81.5, 27.5], zoom: 6 });
+    }
+  }, [pins, zoom, highlightedId, interactive]);
 
-  return <div ref={el} className="h-full w-full" role="region" aria-label="Map of listings" />;
+  return <div className="relative h-full w-full"><div ref={el} className="h-full w-full" role="region" aria-label="Map of listings" />
+    {failed && <p role="status" className="absolute inset-x-4 bottom-9 bg-background px-3 py-2 text-xs text-muted-foreground">Some map tiles could not load. Listings remain available.</p>}
+  </div>;
 }

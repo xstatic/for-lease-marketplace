@@ -8,6 +8,7 @@ import { SiteHeader, SiteFooter } from "@/components/SiteChrome";
 import { PropertyCard } from "@/components/PropertyCard";
 import { Button } from "@/components/ui/button";
 import type { ListingCardData } from "@/lib/listing-rules";
+import { RateDisplayToggle } from "@/components/RateDisplayToggle";
 
 export const Route = createFileRoute("/saved")({
   loader: () => getListingsBySlugs({ data: { slugs: [] } }),
@@ -37,7 +38,7 @@ function SavedPage() {
   const fetchBySlugs = useServerFn(getListingsBySlugs);
   const slugs = [...new Set([...favorites, ...recent])];
   const { data, isPending } = useQuery({
-    queryKey: ["saved-listings", slugs],
+    queryKey: ["saved-listings", chrome.hostname, slugs],
     queryFn: () => fetchBySlugs({ data: { slugs } }),
     enabled: slugs.length > 0,
   });
@@ -49,6 +50,7 @@ function SavedPage() {
     <div className="bg-background font-sans text-foreground">
       <SiteHeader chrome={chrome} />
       <main className="mx-auto max-w-7xl space-y-12 px-5 py-10 lg:px-8">
+        {data?.listings.some((l) => l.category === "commercial") && <RateDisplayToggle />}
         <Section title="Saved Listings" empty="You haven't saved any listings yet. Tap the heart on a listing to save it on this device." loading={loading} rows={pick(favorites)} />
         <Section
           title="Recently Viewed"

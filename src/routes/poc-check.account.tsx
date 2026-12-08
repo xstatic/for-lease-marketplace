@@ -7,7 +7,7 @@ import { getAccountStatus, joinMarket, requestPasswordReset, signIn, signUp } fr
 
 export const Route = createFileRoute("/poc-check/account")({
   ssr: false,
-  head: () => ({ meta: [{ title: "POC account test" }, { name: "description", content: "Phase 0 account test page." }] }),
+  head: () => ({ meta: [{ title: "Marketplace POC Account Test" }, { name: "description", content: "Regional account isolation diagnostics." }, { property: "og:title", content: "Marketplace POC Account Test" }, { property: "og:description", content: "Regional account isolation diagnostics." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AccountTest,
 });
 

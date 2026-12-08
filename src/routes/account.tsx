@@ -9,7 +9,7 @@ import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/mark
 
 export const Route = createFileRoute("/account")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Account" }, { name: "description", content: "Sign in or create a free account." }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Regional Marketplace Account" }, { name: "description", content: "Sign in or create a free regional rental marketplace account." }, { property: "og:title", content: "Regional Marketplace Account" }, { property: "og:description", content: "Sign in or create a free regional rental marketplace account." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: AccountPage,
 });
 

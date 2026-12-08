@@ -1,4 +1,4 @@
-import { homepageEligible, type HomepageArrangement } from "./homepage-rules";
+import { displayRate, homepageEligible, type HomepageArrangement } from "./homepage-rules";
 
 /** Pure listing rules shared by server functions, pages and tests (Phase 2 Gate 3). */
 export type ListingArrangement = HomepageArrangement & {
@@ -31,7 +31,33 @@ export type ListingCardData = {
   lat: number | null;
   lng: number | null;
   listing_arrangements: ListingArrangement[];
+  photos?: ListingPhoto[];
 };
+
+export type ListingPhoto = { url: string; caption: string | null };
+
+/** Saved items use public detail visibility, not active-search eligibility. */
+export function savedListingEligible(row: { status: string; published_at: string | null }): boolean {
+  return detailPubliclyVisible(row);
+}
+
+export function listingUnavailable(row: { status: string }): boolean {
+  return row.status !== "active";
+}
+
+/** Reject unsupported URLs and keep only media associated with this listing and market. */
+export function associatedPhotos(media: { listing_id: string; market_id: string; storage_path: string; caption: string | null; is_cover: boolean; sort_order: number }[], listingId: string, marketId: string): ListingPhoto[] {
+  const seen = new Set<string>();
+  return media.filter((p) => p.listing_id === listingId && p.market_id === marketId)
+    .sort((a, b) => Number(b.is_cover) - Number(a.is_cover) || a.sort_order - b.sort_order)
+    .flatMap((p) => {
+      let url: URL;
+      try { url = new URL(p.storage_path); } catch { return []; }
+      if (url.protocol !== "https:" || url.username || url.password || seen.has(url.href)) return [];
+      seen.add(url.href);
+      return [{ url: url.href, caption: p.caption }];
+    });
+}
 
 /** Decode a PostGIS point returned as hex (E)WKB. Returns null for anything else. */
 export function parsePoint(hex: unknown): { lat: number; lng: number } | null {
@@ -149,10 +175,14 @@ export function paginate<T>(rows: T[], page: number | undefined) {
 }
 
 /** Short label for map price pills, e.g. "$2,950" or "$18.00/SF". */
-export function pillLabel(l: ListingCardData): string {
+export function pillLabel(l: ListingCardData, period: "year" | "month" = "year"): string {
   const a = active(l)[0];
   if (!a) return "View";
-  if (a.price_basis === "per_sq_ft") return `$${a.price_amount.toFixed(2)}/SF`;
+  if (a.price_basis === "per_sq_ft") {
+    const rate = displayRate(a, period);
+    const suffix = rate.period === "year" ? "YR" : rate.period === "month" ? "MO" : rate.period.toUpperCase();
+    return `$${rate.amount.toFixed(2)}/SF/${suffix}`;
+  }
   return `$${Math.round(a.price_amount).toLocaleString("en-US")}`;
 }
 

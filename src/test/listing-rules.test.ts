@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { applySearch, detailPubliclyVisible, inquiryAllowed, paginate, parsePoint, type ListingCardData } from "@/lib/listing-rules";
+import { applySearch, associatedPhotos, detailPubliclyVisible, inquiryAllowed, listingUnavailable, paginate, parsePoint, pillLabel, savedListingEligible, type ListingCardData } from "@/lib/listing-rules";
+import { displayRate, formatArrangement } from "@/lib/homepage-rules";
 
 const arr = (price_amount: number, price_basis: "total" | "per_sq_ft", billing_period: string) => ({
   arrangement_type: "lease", price_amount, price_basis, billing_period, lease_structure: null, is_active: true,
@@ -12,6 +13,52 @@ const row = (o: Partial<ListingCardData>): ListingCardData => ({
 });
 
 describe("Gate 3 listing rules", () => {
+  it("defaults per-SF map labels to annual and converts monthly accurately", () => {
+    const l = row({ category: "commercial", listing_arrangements: [arr(1.1, "per_sq_ft", "month")] });
+    expect(pillLabel(l)).toBe("$13.20/SF/YR");
+    expect(pillLabel(l, "month")).toBe("$1.10/SF/MO");
+  });
+  it("converts annual per-SF rates to monthly without changing advertised terms", () => {
+    const a = { ...arr(24, "per_sq_ft", "year"), lease_structure: "NNN" };
+    expect(displayRate(a, "month")).toEqual({ amount: 2, period: "month" });
+    expect(formatArrangement(a, "month")).toBe("$2.00 / SF / mo (NNN)");
+    expect(a).toEqual({ ...arr(24, "per_sq_ft", "year"), lease_structure: "NNN" });
+    expect(formatArrangement(a)).toBe("$24.00 / SF / yr (NNN)");
+  });
+  it("never converts total rates", () => {
+    const a = arr(2950, "total", "month");
+    expect(displayRate(a, "year")).toEqual({ amount: 2950, period: "month" });
+    expect(formatArrangement(a, "year")).toBe("$2,950 / mo");
+    expect(pillLabel(row({ listing_arrangements: [a] }), "year")).toBe("$2,950");
+  });
+  it("does not annualize unsupported per-SF billing periods", () => {
+    expect(displayRate(arr(4, "per_sq_ft", "week"), "year")).toEqual({ amount: 4, period: "week" });
+  });
+  it("converts simultaneous arrangements independently", () => {
+    expect([arr(2.25, "per_sq_ft", "month"), arr(22, "per_sq_ft", "year")].map((a) => displayRate(a, "year").amount)).toEqual([27, 22]);
+  });
+  it("retains leased and expired saves and marks them unavailable", () => {
+    for (const status of ["leased", "expired"]) {
+      expect(savedListingEligible({ status, published_at: "2026-12-03" })).toBe(true);
+      expect(listingUnavailable({ status })).toBe(true);
+    }
+    expect(listingUnavailable({ status: "active" })).toBe(false);
+    expect(savedListingEligible({ status: "pending", published_at: null })).toBe(false);
+    expect(savedListingEligible({ status: "pending", published_at: "2026-12-03" })).toBe(true);
+    expect(savedListingEligible({ status: "draft", published_at: "2026-12-03" })).toBe(false);
+  });
+  it("gallery includes only this listing's market-associated images in cover/order sequence", () => {
+    const base = { listing_id: "a", market_id: "dab", caption: null, is_cover: false, sort_order: 0 };
+    const media = [
+      { ...base, storage_path: "https://example.com/second.jpg", sort_order: 2 },
+      { ...base, storage_path: "https://example.com/cover.jpg", is_cover: true },
+      { ...base, listing_id: "other", storage_path: "https://example.com/other.jpg" },
+      { ...base, market_id: "mia", storage_path: "https://example.com/miami.jpg" },
+      { ...base, storage_path: "javascript:alert(1)" },
+    ];
+    expect(associatedPhotos(media, "a", "dab").map((p) => p.url)).toEqual(["https://example.com/cover.jpg", "https://example.com/second.jpg"]);
+    expect(associatedPhotos([], "a", "dab")).toEqual([]);
+  });
   it("decodes PostGIS points", () => {
     expect(parsePoint("0101000020E610000048E17A14AE3F54C0EC51B81E852B3D40")).toEqual({ lat: 29.17, lng: -80.995 });
     expect(parsePoint("nope")).toBeNull();

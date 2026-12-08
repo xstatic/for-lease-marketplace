@@ -7,7 +7,7 @@ import { confirmLink } from "@/lib/account.functions";
 export const Route = createFileRoute("/poc-check/confirm")({
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({ a: typeof s["a"] === "string" ? s["a"] : "" }),
-  head: () => ({ meta: [{ title: "POC confirm link" }, { name: "description", content: "Phase 0 link confirmation." }] }),
+  head: () => ({ meta: [{ title: "Marketplace POC Link Confirmation" }, { name: "description", content: "Regional email-link confirmation diagnostics." }, { property: "og:title", content: "Marketplace POC Link Confirmation" }, { property: "og:description", content: "Regional email-link confirmation diagnostics." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Confirm,
 });
 

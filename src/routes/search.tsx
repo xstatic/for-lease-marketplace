@@ -8,6 +8,8 @@ import { COMMERCIAL_TYPES } from "@/lib/market-content";
 import { SiteHeader } from "@/components/SiteChrome";
 import { PropertyCard } from "@/components/PropertyCard";
 import { Button } from "@/components/ui/button";
+import { RateDisplayToggle } from "@/components/RateDisplayToggle";
+import { useRateDisplay } from "@/hooks/use-rate-display";
 
 const ListingMap = lazy(() => import("@/components/ListingMap"));
 
@@ -60,15 +62,15 @@ function SearchPage() {
   const [view, setView] = useState<"list" | "map">("list");
   const [hovered, setHovered] = useState<string | null>(null);
   const commercial = search.category === "commercial";
+  const { period } = useRateDisplay();
   const set = (patch: Record<string, string | number | undefined>) =>
     void navigate({ to: ".", search: (prev) => ({ ...prev, ...patch, page: undefined }) });
   const num = (v: string) => (v ? Number(v) : undefined);
   const pins = useMemo(
     () =>
       data.mapRows
-        .filter((r) => r.lat !== null && r.lng !== null)
-        .map((r) => ({ id: r.id, slug: r.slug, lat: r.lat!, lng: r.lng!, label: pillLabel(r), title: r.title })),
-    [data.mapRows],
+        .flatMap((r) => r.lat === null || r.lng === null ? [] : [{ id: r.id, slug: r.slug, lat: r.lat, lng: r.lng, label: pillLabel(r, period), title: r.title }]),
+    [data.mapRows, period],
   );
   const openListing = (slug: string) => void navigate({ to: "/l/$slug", params: { slug } });
 
@@ -100,6 +102,7 @@ function SearchPage() {
           </div>
           {commercial ? (
             <>
+              <RateDisplayToggle />
               <label className="w-36 text-[10px] font-bold">
                 Property Type
                 <select aria-label="Property Type" className={selectClass} value={search.type ?? ""} onChange={(e) => set({ type: e.target.value || undefined })}>
