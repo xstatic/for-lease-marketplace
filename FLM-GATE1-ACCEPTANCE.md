@@ -76,3 +76,12 @@ Every development gate now also requires the post-publication checks in `PRODUCT
 | www.miamibeachforlease.com | 301 to apex preserving path/query |
 
 All three primary hosts retain no-store/noindex; no browser page errors occurred during successful anonymous checks. The smoke report correctly marks `full_gate_passed: false`: genuine per-domain authenticated sessions were unavailable, so protected regional homepages and the authenticated management security page still require owner UAT. No lifecycle status, role, membership, or session binding was changed to bypass that limitation. Existing passkey/email/persistence/sign-out owner UAT remains outstanding. No Gate 2 work was performed.
+
+## PRD v1.5 Gate 1 corrections (2026-12-08)
+- Removed passkeys/WebAuthn/MFA code, UI and dependencies (`@simplewebauthn/*`, `reflect-metadata`) and the metadata bootstrap. Passkey tables are empty and marked deprecated; dropping them needs the "backward incompatible database migrations" agent permission (outstanding).
+- Emailed six-digit step-up retained (`src/lib/step-up.server.ts`) for the approved sensitive operations.
+- FLM Forgot Password: host-bound single-use recovery link from For Lease Manager <no-reply@forleasemanager.com>, designated Master Admin email only, generic response otherwise.
+- Network-wide sign-out enforced by the `requireMasterAdmin` server middleware.
+- FLM homepage: Executive Command Center dark charcoal/golden-yellow theme, "Sign In", no subtitle or registration text, centered directory including incomplete rows.
+- Evidence: 51 automated tests, 26/26 isolation checks, build OK; production smoke on all six hosts passed (3 sign-in pages rendered, 3 www 301s); live Forgot Password request created an FLM recovery action.
+- Owner UAT outstanding: receive/use the FLM reset email, Master Admin sign-in, persistence after restart, local + network-wide sign-out.

@@ -50,7 +50,10 @@ async def run(args):
                         if domain["kind"] == "regional":
                             response = await page.goto(f"https://{host}/account", wait_until="networkidle")
                             assert response is not None and response.status == 200, f"{host}: account did not render"
-                        await page.get_by_role("button", name="Sign in", exact=True).wait_for()
+                        label = "Sign In" if domain["kind"] == "management" else "Sign in"
+                        await page.get_by_role("button", name=label, exact=True).wait_for()
+                        if domain["kind"] == "management":
+                            await page.get_by_role("button", name="Forgot password?", exact=True).wait_for()
                         assert await page.get_by_role("textbox").count() > 0, f"{host}: sign-in inputs absent"
                         await page.screenshot(path=str(output / f"{host}-sign-in.png"))
                         results.append({"host": host, "check": "anonymous lifecycle + rendered sign-in", "passed": True})
