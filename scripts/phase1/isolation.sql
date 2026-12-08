@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 22 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 26 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -211,5 +211,36 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM public.listings WHERE market_id = mia AND is_test_inventory AND status = 'active') THEN
     RAISE EXCEPTION 'FAIL 22b: fictional inventory missing'; END IF;
 
-  RAISE EXCEPTION 'ALL 22 CHECKS PASSED (rolled back, no data kept)';
+  -- 23. rolling 30-day inactivity is enforced in direct database access
+  RESET ROLE;
+  INSERT INTO public.session_markets (session_id, user_id, market_id, last_active_at)
+    VALUES (gen_random_uuid(), u1, dab, now() - interval '30 days');
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u1,'role','authenticated','session_id',(SELECT session_id FROM public.session_markets WHERE user_id=u1 AND market_id=dab AND last_active_at < now() - interval '29 days' LIMIT 1))::text, true);
+  SET LOCAL ROLE authenticated;
+  IF public.current_market_id() IS NOT NULL THEN RAISE EXCEPTION 'FAIL 23: expired session retained database access'; END IF;
+
+  -- 24. revoked session loses access even with recent activity and a valid user claim
+  RESET ROLE;
+  UPDATE public.session_markets SET revoked_at=now(), last_active_at=now() WHERE session_id=s1m;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u1,'role','authenticated','session_id',s1m)::text, true);
+  SET LOCAL ROLE authenticated;
+  IF public.current_market_id() IS NOT NULL THEN RAISE EXCEPTION 'FAIL 24: revoked session retained database access'; END IF;
+
+  -- 25. management host is a dedicated non-geographic record with primary/www roles
+  RESET ROLE;
+  IF NOT EXISTS (SELECT 1 FROM public.markets WHERE slug='flm' AND kind='management' AND boundary IS NULL)
+     OR NOT EXISTS (SELECT 1 FROM public.market_domains d JOIN public.markets m ON m.id=d.market_id WHERE m.slug='flm' AND d.hostname='forleasemanager.com' AND d.role='primary')
+     OR NOT EXISTS (SELECT 1 FROM public.market_domains d JOIN public.markets m ON m.id=d.market_id WHERE m.slug='flm' AND d.hostname='www.forleasemanager.com' AND d.role='redirect') THEN
+    RAISE EXCEPTION 'FAIL 25: management domain configuration'; END IF;
+
+  -- 26. passkeys, challenges, grants and audit events are not browser-readable
+  SET LOCAL ROLE anon;
+  BEGIN SELECT count(*) FROM public.admin_passkeys INTO n; RAISE EXCEPTION 'FAIL 26a: anon reads passkeys';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN SELECT count(*) FROM public.admin_security_challenges INTO n; RAISE EXCEPTION 'FAIL 26b: anon reads security challenges';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN SELECT count(*) FROM public.admin_security_events INTO n; RAISE EXCEPTION 'FAIL 26c: anon reads security events';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  RAISE EXCEPTION 'ALL 26 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;

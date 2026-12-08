@@ -3,28 +3,24 @@ import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hostnameFromUrl, resolveMarketByHostname, type ResolvedMarket } from "./market.server";
 import { formatSender, type AccountType } from "./market-rules";
+import { sessionIdFromAccessToken } from "./domain-session.server";
 
 export type AccountChoice = { accountType: AccountType; isLicensedAgent: boolean };
 
 /** Fresh anon client per call (no shared session state between requests). */
-function anonClient() {
+export function anonClient() {
   return createClient<Database>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!, {
     auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
   });
 }
 
-export function sessionIdOf(accessToken: string): string {
-  const part = accessToken.split(".")[1] ?? "";
-  const claims = JSON.parse(Buffer.from(part, "base64url").toString()) as { session_id?: string };
-  if (!claims.session_id) throw new Error("Session has no session_id");
-  return claims.session_id;
-}
+export const sessionIdOf = sessionIdFromAccessToken;
 
 /** Market for the request's own hostname; throws when the host is unmapped. */
 export async function requireHostMarket(requestUrl: string): Promise<ResolvedMarket & { host: string }> {
   const host = hostnameFromUrl(requestUrl);
   const market = await resolveMarketByHostname(host);
-  if (!market) throw new Error("No market is configured for this address.");
+  if (!market || market.kind !== "regional") throw new Error("No regional market is configured for this address.");
   return { ...market, host };
 }
 
@@ -49,7 +45,7 @@ async function bindSession(accessToken: string, userId: string, marketId: string
 
 export type BoundSession = { accessToken: string; refreshToken: string; member: boolean; market: string };
 
-async function finishSession(
+export async function finishSession(
   session: { access_token: string; refresh_token: string; user: { id: string } },
   marketId: string,
   slug: string,
@@ -63,10 +59,12 @@ async function finishSession(
   };
 }
 
-export async function signInOnMarket(requestUrl: string, email: string, password: string) {
+export async function signInOnMarket(requestUrl: string, email: string, password: string, mfaGrantId?: string) {
   const market = await requireHostMarket(requestUrl);
   const { data, error } = await anonClient().auth.signInWithPassword({ email, password });
   if (error || !data.session) return { error: "Email or password is incorrect, or the email isn't confirmed." } as const;
+  const { consumeRequiredLoginGrant } = await import("./passkey.server");
+  await consumeRequiredLoginGrant(requestUrl, email, data.session.user.id, mfaGrantId);
   return { session: await finishSession(data.session, market.id, market.slug) } as const;
 }
 
@@ -182,7 +180,13 @@ export async function accountStatus(requestUrl: string, userId: string, sessionI
   const market = await requireHostMarket(requestUrl);
   const { data: bound } = await supabaseAdmin.from("session_markets").select("market_id").eq("session_id", sessionId).maybeSingle();
   const { data: mm } = await supabaseAdmin.from("market_memberships").select("market_id, revoked_at, account_type, is_licensed_agent, markets(slug)").eq("user_id", userId);
+  const { data: adminRole } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).eq("role", "master_admin").maybeSingle();
+  const { data: passkeys } = adminRole ? await supabaseAdmin.from("admin_passkeys")
+    .select("id, device_name, created_at, last_used_at").eq("user_id", userId).eq("rp_id", market.host).order("created_at") : { data: [] };
   return {
+    masterAdmin: Boolean(adminRole),
+    passkeys: passkeys ?? [],
+    hostname: market.host,
     hostMarket: market.slug,
     boundToThisMarket: bound?.market_id === market.id,
     boundMarketId: bound?.market_id ?? null,

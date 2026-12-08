@@ -1,11 +1,14 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { DomainRole, MarketStatus } from "./market-rules";
 
+export type MarketKind = "regional" | "management";
+
 export type ResolvedMarket = {
   id: string;
   slug: string;
   displayName: string;
   brandColor: string;
+  kind: MarketKind;
   status: MarketStatus;
   seoTitle: string | null;
   seoDescription: string | null;
@@ -26,14 +29,14 @@ export type HostLookup = {
 export async function lookupHost(hostname: string): Promise<HostLookup> {
   const { data, error } = await supabaseAdmin
     .from("market_domains")
-    .select("hostname, role, redirect_to_host, markets!inner(id, slug, display_name, brand_color, status, seo_title, seo_description)")
+    .select("hostname, role, redirect_to_host, markets!inner(id, slug, display_name, brand_color, kind, status, seo_title, seo_description)")
     .eq("hostname", hostname)
     .maybeSingle();
   if (error) throw new Error(`Market lookup failed: ${error.message}`);
   if (!data) return { role: null, redirectToHost: null, market: null };
   const m = data.markets;
   const market: ResolvedMarket = {
-    id: m.id, slug: m.slug, displayName: m.display_name, brandColor: m.brand_color,
+    id: m.id, slug: m.slug, displayName: m.display_name, brandColor: m.brand_color, kind: m.kind,
     status: m.status, seoTitle: m.seo_title, seoDescription: m.seo_description,
   };
   let redirectToHost: string | null = null;

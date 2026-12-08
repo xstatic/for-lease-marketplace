@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountChoiceSchema, decideServing, formatSender } from "@/lib/market-rules";
+import { accountChoiceSchema, decideServing, formatSender, isManagementPathAllowed } from "@/lib/market-rules";
 
 const d = (o: Partial<Parameters<typeof decideServing>[0]>) =>
   decideServing({ role: "primary", status: "live", pathname: "/", isTester: false, ...o }).kind;
@@ -16,6 +16,17 @@ describe("market serving rules", () => {
   it("redirect domains redirect", () => expect(d({ role: "redirect" })).toBe("redirect"));
   it("reserved domains are 404", () => expect(d({ role: "reserved" })).toBe("not_found"));
   it("unknown hosts are 404", () => expect(d({ role: null, status: null })).toBe("not_found"));
+});
+
+describe("management domain paths", () => {
+  it("allows the public login and Master Admin security page", () => {
+    expect(isManagementPathAllowed("/")).toBe(true);
+    expect(isManagementPathAllowed("/admin/account")).toBe(true);
+  });
+  it("does not expose regional registration, listings, or diagnostics", () => {
+    for (const path of ["/account", "/auth/confirm", "/search", "/saved", "/l/example", "/poc-check"])
+      expect(isManagementPathAllowed(path)).toBe(false);
+  });
 });
 
 describe("market sender", () => {

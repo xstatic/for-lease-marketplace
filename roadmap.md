@@ -27,6 +27,18 @@
 - [x] Regression tests and Gate 3 acceptance documentation (42 automated + 22 database checks passed)
 - [ ] Final owner UAT and Gate 3 acceptance (owner review required)
 
+## Master Admin & Operations Gate 1 — authorized December 8, 2026
+- [ ] ForLeaseManager.com primary/www routing as a dedicated management domain
+- [ ] Public management login and data-driven Live/upcoming market directory
+- [ ] Independent per-domain sessions with rolling 30-day inactivity expiry
+- [ ] Optional passkey MFA, action-scoped email step-up, local/network sign-out
+- [ ] Correct authenticated /account initialization without weakening session binding
+- [ ] Regression, security and acceptance evidence; owner real-domain UAT
+
+## Later gates (not authorized)
+- Gate 2: regional administrative toolbar and contextual editing
+- Gate 3: FLM dashboard, market operations, launch readiness, maintenance and email marketing
+
 ## Carried-forward items
 - Pending detail eligibility must require previous publication and PRD eligibility; address corrections must remain available to Master Admin when editing is developed
 - Actual listing editing geographic validation; no temporary interface

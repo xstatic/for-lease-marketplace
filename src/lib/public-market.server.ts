@@ -12,19 +12,20 @@ export type { MarketChrome };
 export async function servableMarket(request: Request): Promise<{ market: ResolvedMarket; hostname: string } | null> {
   const hostname = hostnameFromUrl(request.url);
   const market = await resolveMarketByHostname(hostname);
-  if (!market) return null;
+  if (!market || market.kind !== "regional") return null;
   if (market.status === "live") return { market, hostname };
   if (market.status !== "prelaunch") return null;
   const { isVerifiedTester } = await import("./tester-gate.server");
-  return (await isVerifiedTester(request.headers.get("cookie"), market.id)) ? { market, hostname } : null;
+  return (await isVerifiedTester(request.headers.get("cookie"), market.id, request.url)) ? { market, hostname } : null;
 }
 
 export async function marketChrome(market: ResolvedMarket, hostname: string): Promise<MarketChrome> {
   const { data, error } = await supabaseAdmin
     .from("market_domains")
-    .select("hostname, role, markets!inner(display_name, status)")
+    .select("hostname, role, markets!inner(display_name, status, kind)")
     .eq("role", "primary")
-    .eq("markets.status", "live");
+    .eq("markets.status", "live")
+    .eq("markets.kind", "regional");
   if (error) throw new Error("Market directory unavailable");
   return {
     slug: market.slug,

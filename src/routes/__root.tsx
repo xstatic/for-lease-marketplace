@@ -9,6 +9,9 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { clearSessionCookie, syncSessionCookie } from "@/lib/account.functions";
 
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
@@ -126,12 +129,36 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function DomainSession() {
+  const sync = useServerFn(syncSessionCookie);
+  const clear = useServerFn(clearSessionCookie);
+  useEffect(() => {
+    const synchronize = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) { await clear(); return; }
+      try { await sync(); }
+      catch {
+        await supabase.auth.signOut({ scope: "local" });
+        await clear();
+      }
+    };
+    void synchronize();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") void synchronize();
+      if (event === "SIGNED_OUT") void clear();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [sync, clear]);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <DomainSession />
       <Outlet />
       <Toaster />
     </QueryClientProvider>

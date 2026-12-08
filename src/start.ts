@@ -43,15 +43,18 @@ const htmlPage = (status: number, title: string, body: string, extra: Record<str
 // Domain role + market lifecycle rules, decided only from the URL's own hostname (see AGENTS.md).
 const marketGateMiddleware = createMiddleware().server(async ({ next, request }) => {
   const { hostnameFromUrl, lookupHost, redirectUrl } = await import("./lib/market.server");
-  const { decideServing, needsTesterCheck } = await import("./lib/market-rules");
+  const { decideServing, isManagementPathAllowed, needsTesterCheck } = await import("./lib/market-rules");
   const url = new URL(request.url);
   const { role, redirectToHost, market } = await lookupHost(hostnameFromUrl(request.url));
   if (role === null) return next(); // unknown host: routes answer 404
+  if (market?.kind === "management" && role === "primary" && !isManagementPathAllowed(url.pathname)) {
+    return htmlPage(404, "Not found", "This page doesn't exist.");
+  }
   const status = market?.status ?? null;
   let isTester = false;
   if (market && needsTesterCheck(status, url.pathname)) {
     const { isVerifiedTester } = await import("./lib/tester-gate.server");
-    isTester = await isVerifiedTester(request.headers.get("cookie"), market.id);
+    isTester = await isVerifiedTester(request.headers.get("cookie"), market.id, request.url);
   }
   const decision = decideServing({ role, status, pathname: url.pathname, isTester });
   switch (decision.kind) {

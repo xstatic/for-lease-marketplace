@@ -45,6 +45,13 @@ export function decideServing(input: {
   return { kind: "serve" };
 }
 
+/** The management host exposes only its login, security page and infrastructure assets. */
+export function isManagementPathAllowed(pathname: string): boolean {
+  if (["/", "/admin/account", "/robots.txt", "/sitemap.xml"].includes(pathname)) return true;
+  return pathname.startsWith("/_serverFn/") || pathname.startsWith("/assets/") ||
+    pathname.startsWith("/@") || pathname.startsWith("/src/") || pathname.startsWith("/node_modules/");
+}
+
 /** Prelaunch needs a tester decision; other statuses never do (saves a lookup). */
 export const needsTesterCheck = (status: MarketStatus | null, pathname: string) =>
   status === "prelaunch" && !isOpenDuringPrelaunch(pathname);

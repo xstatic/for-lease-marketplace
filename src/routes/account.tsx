@@ -3,8 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  clearSessionCookie, getAccountStatus, joinMarket, requestPasswordReset, signIn, signUp, syncSessionCookie,
+  clearSessionCookie, getAccountStatus, joinMarket, requestPasswordReset, signIn, signOutLocal, signOutNetwork, signUp,
 } from "@/lib/account.functions";
+import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in";
+import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/market-rules";
 
 export const Route = createFileRoute("/account")({
@@ -40,11 +42,14 @@ function AccountTypeFields(props: { type: AccountType; licensed: boolean; onType
 function AccountPage() {
   const doSignIn = useServerFn(signIn), doSignUp = useServerFn(signUp), doReset = useServerFn(requestPasswordReset);
   const doJoin = useServerFn(joinMarket), loadStatus = useServerFn(getAccountStatus);
-  const syncCookie = useServerFn(syncSessionCookie), clearCookie = useServerFn(clearSessionCookie);
+  const clearCookie = useServerFn(clearSessionCookie);
+  const localSignOut = useServerFn(signOutLocal), networkSignOut = useServerFn(signOutNetwork);
+  const passkeySignIn = usePasskeySignIn();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState(""), [password, setPassword] = useState("");
   const [type, setType] = useState<AccountType>("renter"), [licensed, setLicensed] = useState(false);
   const [msg, setMsg] = useState(""), [status, setStatus] = useState<Status | null>(null), [busy, setBusy] = useState(false);
+  const [initializing, setInitializing] = useState(true);
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -52,12 +57,8 @@ function AccountPage() {
   }, [loadStatus]);
 
   useEffect(() => {
-    void refresh();
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") void syncCookie();
-    });
-    return () => data.subscription.unsubscribe();
-  }, [refresh, syncCookie]);
+    void refresh().finally(() => setInitializing(false));
+  }, [refresh]);
 
   const run = (fn: () => Promise<void>) => async (e?: FormEvent) => {
     e?.preventDefault();
@@ -69,7 +70,8 @@ function AccountPage() {
   const onSubmit = run(async () => {
     if (mode === "reset") { setMsg((await doReset({ data: { email } })).message); return; }
     if (mode === "signup") { setMsg((await doSignUp({ data: { email, password, ...choice } })).message); return; }
-    const r = await doSignIn({ data: { email, password } });
+    const mfa = await passkeySignIn(email);
+    const r = await doSignIn({ data: { email, password, ...mfa } });
     if ("error" in r) { setMsg(r.error ?? ""); return; }
     await supabase.auth.setSession({ access_token: r.session.accessToken, refresh_token: r.session.refreshToken });
     setMsg(r.session.member ? "Signed in." : "Signed in. You don't have an account on this market yet.");
@@ -82,7 +84,9 @@ function AccountPage() {
         <h1 className="text-2xl font-semibold">{status?.hostMarketName ?? "Account"}</h1>
         {msg && <p role="status" className="rounded border border-border p-3 text-sm">{msg}</p>}
 
-        {!status ? (
+        {initializing ? (
+          <p role="status" className="text-sm text-muted-foreground">Checking your account…</p>
+        ) : !status ? (
           <>
             <div className="flex flex-wrap gap-2 text-sm" role="tablist">
               {(["signin", "signup", "reset"] as const).map((m) => (
@@ -118,11 +122,23 @@ function AccountPage() {
                 <button className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" type="submit" disabled={busy}>Join this market</button>
               </form>
             )}
-            <button className="rounded border border-border px-4 py-2" onClick={run(async () => {
-              await supabase.auth.signOut({ scope: "local" });
-              await clearCookie();
-              setMsg("Signed out."); await refresh();
-            })}>Sign out</button>
+            {status.masterAdmin && (
+              <AdminSecurityPanel hostname={status.hostname} passkeys={status.passkeys} onChanged={refresh} />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button className="rounded border border-border px-4 py-2" onClick={run(async () => {
+                await localSignOut();
+                await supabase.auth.signOut({ scope: "local" });
+                await clearCookie();
+                setMsg("Signed out on this domain."); await refresh();
+              })}>Sign out</button>
+              {status.masterAdmin && <button className="rounded border border-destructive px-4 py-2 text-destructive" onClick={run(async () => {
+                await networkSignOut();
+                await supabase.auth.signOut({ scope: "local" });
+                await clearCookie();
+                setMsg("Signed out network-wide."); await refresh();
+              })}>Sign out network-wide</button>}
+            </div>
           </section>
         )}
       </div>

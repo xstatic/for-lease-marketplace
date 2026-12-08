@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireDomainSession } from "./domain-session.server";
 
 const point = z.object({
   label: z.string().trim().min(1).max(100),
@@ -10,7 +11,7 @@ const point = z.object({
 
 /** Adds a synthetic point as the signed-in user. The database rejects points outside the market boundary. */
 export const addTestPoint = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuth, requireDomainSession])
   .inputValidator((d) => point.parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase

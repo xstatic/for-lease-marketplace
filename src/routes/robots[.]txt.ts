@@ -8,7 +8,7 @@ export const Route = createFileRoute("/robots.txt")({
         const { hostnameFromUrl, resolveMarketByHostname } = await import("@/lib/market.server");
         const host = hostnameFromUrl(request.url);
         const market = await resolveMarketByHostname(host);
-        const body = `User-agent: *\nAllow: /\n${market ? `Sitemap: https://${host}/sitemap.xml\n` : ""}`;
+        const body = `User-agent: *\nAllow: /\n${market?.kind === "regional" ? `Sitemap: https://${host}/sitemap.xml\n` : ""}`;
         return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } });
       },
     },

@@ -14,6 +14,233 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_login_grants: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          rp_id: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          rp_id: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          rp_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_passkeys: {
+        Row: {
+          counter: number
+          created_at: string
+          credential_id: string
+          device_name: string
+          email: string
+          id: string
+          last_used_at: string | null
+          public_key: string
+          rp_id: string
+          transports: string[]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          counter?: number
+          created_at?: string
+          credential_id: string
+          device_name?: string
+          email: string
+          id?: string
+          last_used_at?: string | null
+          public_key: string
+          rp_id: string
+          transports?: string[]
+          user_id: string
+        }
+        Update: {
+          counter?: number
+          created_at?: string
+          credential_id?: string
+          device_name?: string
+          email?: string
+          id?: string
+          last_used_at?: string | null
+          public_key?: string
+          rp_id?: string
+          transports?: string[]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_security_challenges: {
+        Row: {
+          action: string
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          last_sent_at: string
+          resend_count: number
+          resource_id: string | null
+          rp_id: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          last_sent_at?: string
+          resend_count?: number
+          resource_id?: string | null
+          rp_id: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_sent_at?: string
+          resend_count?: number
+          resource_id?: string | null
+          rp_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_security_events: {
+        Row: {
+          created_at: string
+          detail: NonNullable<Json>
+          event_type: string
+          id: string
+          rp_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          event_type: string
+          id?: string
+          rp_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          event_type?: string
+          id?: string
+          rp_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_security_grants: {
+        Row: {
+          action: string
+          created_at: string
+          expires_at: string
+          id: string
+          resource_id: string | null
+          rp_id: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          resource_id?: string | null
+          rp_id: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          resource_id?: string | null
+          rp_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_webauthn_challenges: {
+        Row: {
+          challenge: string
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          kind: string
+          rp_id: string
+          security_grant_id: string | null
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          challenge: string
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          kind: string
+          rp_id: string
+          security_grant_id?: string | null
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          challenge?: string
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          rp_id?: string
+          security_grant_id?: string | null
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_webauthn_challenges_security_grant_id_fkey"
+            columns: ["security_grant_id"]
+            isOneToOne: false
+            referencedRelation: "admin_security_grants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_actions: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"] | null
@@ -495,6 +722,7 @@ export type Database = {
           email_from_name: string | null
           id: string
           is_active: boolean
+          kind: Database["public"]["Enums"]["market_kind"]
           seo_description: string | null
           seo_title: string | null
           slug: string
@@ -511,6 +739,7 @@ export type Database = {
           email_from_name?: string | null
           id?: string
           is_active?: boolean
+          kind?: Database["public"]["Enums"]["market_kind"]
           seo_description?: string | null
           seo_title?: string | null
           slug: string
@@ -526,6 +755,7 @@ export type Database = {
           email_from_name?: string | null
           id?: string
           is_active?: boolean
+          kind?: Database["public"]["Enums"]["market_kind"]
           seo_description?: string | null
           seo_title?: string | null
           slug?: string
@@ -555,20 +785,26 @@ export type Database = {
       session_markets: {
         Row: {
           created_at: string
+          last_active_at: string
           market_id: string
+          revoked_at: string | null
           session_id: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          last_active_at?: string
           market_id: string
+          revoked_at?: string | null
           session_id: string
           user_id: string
         }
         Update: {
           created_at?: string
+          last_active_at?: string
           market_id?: string
+          revoked_at?: string | null
           session_id?: string
           user_id?: string
         }
@@ -734,6 +970,7 @@ export type Database = {
         | "expired"
         | "inactive"
         | "archived"
+      market_kind: "regional" | "management"
       market_status: "draft" | "prelaunch" | "live" | "suspended" | "archived"
       price_basis: "total" | "per_sq_ft"
     }
@@ -878,6 +1115,7 @@ export const Constants = {
         "inactive",
         "archived",
       ],
+      market_kind: ["regional", "management"],
       market_status: ["draft", "prelaunch", "live", "suspended", "archived"],
       price_basis: ["total", "per_sq_ft"],
     },

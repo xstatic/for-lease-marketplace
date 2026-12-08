@@ -1,19 +1,39 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getMarketProbe } from "@/lib/market.functions";
 import { MarketPanel } from "@/components/MarketPanel";
 import { getHomepage } from "@/lib/homepage.functions";
 import { MarketHomepage } from "@/components/MarketHomepage";
 import hero from "@/assets/home/hero.jpg.asset.json";
+import { getManagementHomepage } from "@/lib/management.functions";
+import { ManagementHomepage } from "@/components/ManagementHomepage";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
+    const management = await getManagementHomepage();
+    if (management) {
+      if (management.adminAuthenticated) throw redirect({ to: "/admin/account", replace: true });
+      return { management, probe: null, homepage: null };
+    }
     const probe = await getMarketProbe();
     if (!probe.market) throw notFound();
     const homepage = await getHomepage();
-    return { ...probe, homepage };
+    return { management: null, probe, homepage };
   },
   head: ({ loaderData }) => {
-    const m = loaderData?.market;
+    if (loaderData?.management) {
+      const title = "For Lease Manager";
+      const description = "Master Admin access and the regional marketplace directory.";
+      return {
+        meta: [
+          { title }, { name: "description", content: description },
+          { property: "og:title", content: title }, { property: "og:description", content: description },
+          { property: "og:type", content: "website" }, { property: "og:url", content: `https://${loaderData.management.hostname}/` },
+          { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex, nofollow" },
+        ],
+        links: [{ rel: "canonical", href: `https://${loaderData.management.hostname}/` }],
+      };
+    }
+    const m = loaderData?.probe?.market;
     const title = m?.seoTitle ?? m?.displayName ?? "POC";
     const description = m?.seoDescription ?? "Phase 0 technical test page.";
     return {
@@ -23,11 +43,11 @@ export const Route = createFileRoute("/")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
-        ...(loaderData ? [{ property: "og:url", content: `https://${loaderData.hostname}/` }] : []),
+        ...(loaderData?.probe ? [{ property: "og:url", content: `https://${loaderData.probe.hostname}/` }] : []),
         { name: "twitter:card", content: "summary" },
         ...(loaderData?.homepage ? [{ property: "og:image", content: hero.url }, { name: "twitter:image", content: hero.url }] : []),
       ],
-      links: loaderData ? [{ rel: "canonical", href: `https://${loaderData.hostname}/` }] : [],
+      links: loaderData?.probe ? [{ rel: "canonical", href: `https://${loaderData.probe.hostname}/` }] : [],
     };
   },
   component: Index,
@@ -39,10 +59,12 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const data = Route.useLoaderData();
+  if (data.management) return <ManagementHomepage data={data.management} />;
+  if (!data.probe) return null;
   return data.homepage ? (
     <MarketHomepage data={data.homepage} />
   ) : (
-    <MarketPanel probe={data} label="home" />
+    <MarketPanel probe={data.probe} label="home" />
   );
 }
 

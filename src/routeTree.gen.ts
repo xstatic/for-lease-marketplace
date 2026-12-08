@@ -15,6 +15,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as LSlugRouteImport } from './routes/l.$slug'
 import { Route as PocCheckIndexRouteImport } from './routes/poc-check.index'
@@ -50,6 +51,11 @@ const SearchRoute = SearchRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAccountRoute = AdminAccountRouteImport.update({
+  id: '/admin/account',
+  path: '/admin/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthConfirmRoute = AuthConfirmRouteImport.update({
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/account': typeof AdminAccountRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByTo {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/account': typeof AdminAccountRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
@@ -119,6 +127,7 @@ export interface FileRoutesById {
   '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/account': typeof AdminAccountRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
@@ -135,6 +144,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/sitemap.xml'
+    | '/admin/account'
     | '/auth/confirm'
     | '/l/$slug'
     | '/poc-check/account'
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/sitemap.xml'
+    | '/admin/account'
     | '/auth/confirm'
     | '/l/$slug'
     | '/poc-check/account'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/search'
     | '/sitemap.xml'
+    | '/admin/account'
     | '/auth/confirm'
     | '/l/$slug'
     | '/poc-check/account'
@@ -178,6 +190,7 @@ export interface RootRouteChildren {
   SavedRoute: typeof SavedRoute
   SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  AdminAccountRoute: typeof AdminAccountRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   LSlugRoute: typeof LSlugRoute
   PocCheckAccountRoute: typeof PocCheckAccountRoute
@@ -228,6 +241,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/account': {
+      id: '/admin/account'
+      path: '/admin/account'
+      fullPath: '/admin/account'
+      preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/confirm': {
@@ -282,6 +302,7 @@ const rootRouteChildren: RootRouteChildren = {
   SavedRoute: SavedRoute,
   SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  AdminAccountRoute: AdminAccountRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   LSlugRoute: LSlugRoute,
   PocCheckAccountRoute: PocCheckAccountRoute,
