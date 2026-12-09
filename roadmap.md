@@ -42,7 +42,7 @@
 - [ ] Remove the three empty, dependency-free obsolete passkey tables — the updated agent permission still rejects the removal
 - [x] FLM tiles use configured marketplace names and golden-yellow “NEW MARKET COMING SOON!” status
 - [x] 57/57 automated regressions and all 27 permanent rollback isolation checks passed
-- [ ] Publish and run production smoke tests across all six connected hosts
+- [x] Published; all six anonymous production smoke checks passed, including three sign-in pages and three www redirects
 - [x] Default development-preview hostname: deferred; no supported secure project setting is available
 
 ## Later gates (not authorized)
