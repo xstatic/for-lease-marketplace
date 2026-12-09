@@ -34,7 +34,7 @@
 - [x] Action-scoped email step-up, local sign-out and Master Admin-only network-wide sign-out
 - [x] Correct authenticated /account initialization without weakening session binding
 - [x] 51 automated tests, 26 rollback database checks, clean typecheck/build and local real-host browser checks
-- [ ] Owner real-domain sign-in, passkey/email, persistence and sign-out UAT after publishing
+- [ ] Owner real-domain sign-in, reset email, persistence and sign-out UAT after publishing
 
 ## Gate 1 final corrections — authorized December 9, 2026
 - [x] Global authentication-provider logout with the validated user JWT and strict 204-only success handling
