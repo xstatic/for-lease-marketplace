@@ -114,9 +114,12 @@ function AccountPage() {
           </>
         ) : (
           <section className="space-y-4 text-sm">
-            {status.memberHere ? (
+            <p>Signed in as <strong>{status.email ?? "unknown email"}</strong>{status.masterAdmin && <span className="ml-2 rounded bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">Master Admin</span>}</p>
+            {status.masterAdmin && !status.customerMemberHere ? (
+              <p>Administrative access to this market. No customer account is needed.</p>
+            ) : status.memberHere ? (
               <p>
-                Signed in on this market as <strong>{status.accountTypeHere ? ACCOUNT_TYPE_LABELS[status.accountTypeHere] : "member"}</strong>
+                Account type on this market: <strong>{status.accountTypeHere ? ACCOUNT_TYPE_LABELS[status.accountTypeHere] : "member"}</strong>
                 {status.licensedHere ? " (licensed broker/agent)" : ""}.
               </p>
             ) : (

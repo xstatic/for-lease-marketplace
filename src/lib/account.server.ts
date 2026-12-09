@@ -34,7 +34,8 @@ export async function hasActiveMembership(userId: string, marketId: string) {
     .eq("market_id", marketId)
     .is("revoked_at", null)
     .maybeSingle();
-  return !!data;
+  // Master Admins have administrative access to every market (matches has_active_membership in the database).
+  return !!data || (await isMasterAdmin(userId));
 }
 
 /** Bind a new session to exactly one market (insert-once). */
@@ -196,8 +197,12 @@ export async function accountStatus(requestUrl: string, userId: string, sessionI
   const { data: bound } = await supabaseAdmin.from("session_markets").select("market_id").eq("session_id", sessionId).maybeSingle();
   const { data: mm } = await supabaseAdmin.from("market_memberships").select("market_id, revoked_at, account_type, is_licensed_agent, markets(slug)").eq("user_id", userId);
   const { data: adminRole } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).eq("role", "master_admin").maybeSingle();
+  const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const membership = (mm ?? []).find((r) => r.market_id === market.id && !r.revoked_at);
   return {
+    email: u.user?.email ?? null,
     masterAdmin: Boolean(adminRole),
+    customerMemberHere: Boolean(membership),
     hostname: market.host,
     hostMarket: market.slug,
     boundToThisMarket: bound?.market_id === market.id,

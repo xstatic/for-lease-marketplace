@@ -92,7 +92,7 @@ export const signOutNetwork = createServerFn({ method: "POST" })
       .is("revoked_at", null);
     if (error) throw new Error("Network sign-out could not be completed");
     await supabaseAdmin.from("admin_security_events").insert({ user_id: context.userId, rp_id: context.domainSession.hostname, event_type: "network_sign_out" });
-    const { error: authError } = await supabaseAdmin.auth.admin.signOut(context.userId, "global");
+    const { error: authError } = await supabaseAdmin.auth.admin.signOut(bearer(), "global");
     if (authError) throw new Error("Network sign-out revoked data access; authentication sign-out needs retry");
     deleteCookie(SESSION_COOKIE, { path: "/" });
     return { ok: true };

@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 26 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 27 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -10,6 +10,7 @@ DECLARE
   lid uuid; uid uuid; cid uuid; msid uuid;
   s1 uuid := gen_random_uuid(); s2 uuid := gen_random_uuid(); s1m uuid := gen_random_uuid();
   n int;
+  adm uuid := (SELECT user_id FROM public.user_roles WHERE role='master_admin' LIMIT 1); sa uuid := gen_random_uuid(); sam uuid := gen_random_uuid();
 BEGIN
   INSERT INTO public.market_memberships (user_id, market_id, account_type) VALUES (u1, dab, 'landlord'), (u2, dab, 'renter'), (u1, mia, 'renter');
   INSERT INTO public.session_markets (session_id, user_id, market_id) VALUES (s1, u1, dab), (s2, u2, dab), (s1m, u1, mia);
@@ -242,5 +243,27 @@ BEGIN
   BEGIN SELECT count(*) FROM public.admin_security_events INTO n; RAISE EXCEPTION 'FAIL 26c: anon reads security events';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 
-  RAISE EXCEPTION 'ALL 26 CHECKS PASSED (rolled back, no data kept)';
+  -- 27. Master Admin works in the bound market without a customer membership, but stays market-isolated
+  RESET ROLE;
+  IF adm IS NULL THEN RAISE EXCEPTION 'FAIL 27a: no Master Admin to test'; END IF;
+  IF EXISTS (SELECT 1 FROM public.market_memberships WHERE user_id=adm AND market_id=dab AND revoked_at IS NULL) THEN
+    UPDATE public.market_memberships SET revoked_at=now() WHERE user_id=adm; END IF;
+  INSERT INTO public.session_markets (session_id, user_id, market_id) VALUES (sa, adm, dab), (sam, adm, mia);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',adm,'role','authenticated','session_id',sa)::text, true);
+  SET LOCAL ROLE authenticated;
+  INSERT INTO public.test_records (body) VALUES ('admin dab');
+  IF (SELECT count(*) FROM public.test_records) <> 1 THEN RAISE EXCEPTION 'FAIL 27b: Master Admin denied in bound market'; END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',adm,'role','authenticated','session_id',sam)::text, true);
+  IF (SELECT count(*) FROM public.test_records) <> 0 THEN RAISE EXCEPTION 'FAIL 27c: Master Admin crossed markets'; END IF;
+  BEGIN INSERT INTO public.test_records (body, market_id) VALUES ('forged', dab); RAISE EXCEPTION 'FAIL 27d: Master Admin forged market';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  -- ordinary customer without membership still denied
+  RESET ROLE;
+  UPDATE public.market_memberships SET revoked_at=now() WHERE user_id=u2;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u2,'role','authenticated','session_id',s2)::text, true);
+  SET LOCAL ROLE authenticated;
+  BEGIN INSERT INTO public.test_records (body) VALUES ('no member'); RAISE EXCEPTION 'FAIL 27e: non-member customer wrote';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+
+  RAISE EXCEPTION 'ALL 27 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;
