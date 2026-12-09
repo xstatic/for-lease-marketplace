@@ -31,18 +31,19 @@
 - [x] ForLeaseManager.com primary/www routing as a dedicated management domain
 - [x] Public management login and data-driven Live/upcoming market directory
 - [x] Independent per-domain sessions with rolling 30-day inactivity expiry
-- [x] Optional passkey MFA, action-scoped email step-up, local/network sign-out
+- [x] Action-scoped email step-up, local sign-out and Master Admin-only network-wide sign-out
 - [x] Correct authenticated /account initialization without weakening session binding
 - [x] 51 automated tests, 26 rollback database checks, clean typecheck/build and local real-host browser checks
 - [ ] Owner real-domain sign-in, passkey/email, persistence and sign-out UAT after publishing
 
 ## Gate 1 final corrections — authorized December 9, 2026
-- [ ] Global authentication-provider logout with the validated user JWT and strict success handling
-- [ ] Successful network-wide sign-out returns to the appropriate sign-in experience
-- [ ] Remove the three empty, dependency-free obsolete passkey tables
-- [ ] FLM tiles use configured marketplace names and golden-yellow “NEW MARKET COMING SOON!” status
-- [ ] Run all 27 isolation checks, the complete regression suite and production smoke tests, then publish
-- [ ] Default development-preview hostname: deferred; no supported secure project setting is available
+- [x] Global authentication-provider logout with the validated user JWT and strict 204-only success handling
+- [x] Successful network-wide sign-out returns to the appropriate sign-in experience
+- [ ] Remove the three empty, dependency-free obsolete passkey tables — the updated agent permission still rejects the removal
+- [x] FLM tiles use configured marketplace names and golden-yellow “NEW MARKET COMING SOON!” status
+- [x] 57/57 automated regressions and all 27 permanent rollback isolation checks passed
+- [ ] Publish and run production smoke tests across all six connected hosts
+- [x] Default development-preview hostname: deferred; no supported secure project setting is available
 
 ## Later gates (not authorized)
 - Gate 2: regional administrative toolbar and contextual editing
