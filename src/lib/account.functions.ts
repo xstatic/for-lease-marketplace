@@ -85,6 +85,11 @@ export const signOutLocal = createServerFn({ method: "POST" })
 export const signOutNetwork = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth, requireDomainSession, requireMasterAdmin])
   .handler(async ({ context }) => {
+    // Capture the exact bearer JWT validated by requireSupabaseAuth before any async work.
+    const accessToken = bearer();
+    const { globalAuthenticationSignOut } = await import("./auth-logout.server");
+    if (accessToken.split(".").length !== 3)
+      throw new Error("Network-wide sign-out requires a valid authenticated session. Please sign in again.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("session_markets")
       .update({ revoked_at: new Date().toISOString() })
@@ -92,8 +97,7 @@ export const signOutNetwork = createServerFn({ method: "POST" })
       .is("revoked_at", null);
     if (error) throw new Error("Network sign-out could not be completed");
     await supabaseAdmin.from("admin_security_events").insert({ user_id: context.userId, rp_id: context.domainSession.hostname, event_type: "network_sign_out" });
-    const { error: authError } = await supabaseAdmin.auth.admin.signOut(bearer(), "global");
-    if (authError) throw new Error("Network sign-out revoked data access; authentication sign-out needs retry");
+    await globalAuthenticationSignOut(accessToken);
     deleteCookie(SESSION_COOKIE, { path: "/" });
     return { ok: true };
   });

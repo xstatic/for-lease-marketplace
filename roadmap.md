@@ -36,6 +36,14 @@
 - [x] 51 automated tests, 26 rollback database checks, clean typecheck/build and local real-host browser checks
 - [ ] Owner real-domain sign-in, passkey/email, persistence and sign-out UAT after publishing
 
+## Gate 1 final corrections — authorized December 9, 2026
+- [ ] Global authentication-provider logout with the validated user JWT and strict success handling
+- [ ] Successful network-wide sign-out returns to the appropriate sign-in experience
+- [ ] Remove the three empty, dependency-free obsolete passkey tables
+- [ ] FLM tiles use configured marketplace names and golden-yellow “NEW MARKET COMING SOON!” status
+- [ ] Run all 27 isolation checks, the complete regression suite and production smoke tests, then publish
+- [ ] Default development-preview hostname: deferred; no supported secure project setting is available
+
 ## Later gates (not authorized)
 - Gate 2: regional administrative toolbar and contextual editing
 - Gate 3: FLM dashboard, market operations, launch readiness, maintenance and email marketing

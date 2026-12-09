@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { signInManagement, type ManagementHomepageData } from "@/lib/management.functions";
 import { requestPasswordReset } from "@/lib/account.functions";
-import { MarketLogo } from "./MarketLogo";
 import { Button } from "./ui/button";
 
 const input = "mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring";
@@ -86,20 +85,18 @@ export function ManagementHomepage({ data }: { data: ManagementHomepageData }) {
             {data.directory.map((market) => {
               const live = market.status === "live";
               const content = <>
-                <div className={`flex justify-center ${live ? "text-foreground" : "text-muted-foreground grayscale"}`}>
-                  <MarketLogo compact domainLabel={new URL(`https://${market.hostname}`).hostname.replace(/^www\./, "")} shortName={market.name.replace(/ For Lease$/, "")} />
-                </div>
-                <p className="mt-5 text-sm font-medium">{market.hostname}</p>
+                <h3 className={`text-lg font-semibold ${live ? "text-foreground" : "text-muted-foreground"}`}>{market.name}</h3>
+                <p className="mt-2 text-sm font-medium">{market.hostname}</p>
                 {market.coverage.length > 0 && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{market.coverage.join(" · ")}</p>}
                 <div className="mt-5 flex items-center justify-center gap-2 border-t border-border pt-4 text-xs font-semibold">
-                  <span className={live ? "text-primary" : ""}>{live ? "Live marketplace" : "New Market Coming Soon!"}</span>
+                  <span className="text-primary">{live ? "Live marketplace" : "NEW MARKET COMING SOON!"}</span>
                   {live && <ArrowUpRight className="size-4 text-primary" aria-hidden />}
                 </div>
               </>;
               const classes = `block w-full rounded-2xl border p-6 text-center sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.834rem)] ${live ? "border-border bg-card shadow-property transition-transform hover:-translate-y-0.5 hover:border-primary focus:outline-hidden focus:ring-2 focus:ring-ring" : "border-border bg-muted text-muted-foreground"}`;
               return live
                 ? <a key={market.id} href={`https://${market.hostname}/`} className={classes} aria-label={`Visit ${market.name}`}>{content}</a>
-                : <div key={market.id} className={classes} aria-label={`${market.name}: New Market Coming Soon!`}>{content}</div>;
+                : <div key={market.id} className={classes} aria-label={`${market.name}: NEW MARKET COMING SOON!`}>{content}</div>;
             })}
           </div>
         </section>
