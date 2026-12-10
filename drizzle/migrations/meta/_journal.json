@@ -85,6 +85,13 @@
       "when": 1796775473128,
       "tag": "0011_master_admin_market_access",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796907946323,
+      "tag": "0012_gate2_admin_save_listing",
+      "breakpoints": true
     }
   ]
 }

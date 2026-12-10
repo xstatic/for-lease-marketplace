@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import { applySearch, detailPubliclyVisible, paginate, savedListingEligible, type ListingCardData } from "./listing-rules";
+import { detailVisibleFor } from "./listing-editor-rules";
 
 const filtersSchema = z.object({
   category: z.string().max(20).optional(),
@@ -34,8 +35,12 @@ export const getListingDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { servableMarket, marketChrome, LISTING_CARD_SELECT, toCard } = await import("./public-market.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const ctx = await servableMarket(getRequest());
+    const request = getRequest();
+    const ctx = await servableMarket(request);
     if (!ctx) throw notFound();
+    // Admin mode only for a verified Master Admin; View as Visitor gets anonymous visibility rules.
+    const { requestViewerMode } = await import("./admin-listings.server");
+    const { mode } = await requestViewerMode(request);
     const { data: row, error } = await supabaseAdmin
       .from("listings")
       .select(`${LISTING_CARD_SELECT}, description, is_mixed_use, attributes, expires_at, parent_id`)
@@ -48,10 +53,10 @@ export const getListingDetail = createServerFn({ method: "GET" })
       description: string | null; is_mixed_use: boolean; attributes: unknown;
       published_at: string | null; expires_at: string | null; parent_id: string | null;
     };
-    if (!detailPubliclyVisible(raw)) throw notFound();
+    if (!detailVisibleFor(raw, mode)) throw notFound();
     const [chrome, children, parent] = await Promise.all([
       marketChrome(ctx.market, ctx.hostname),
-      supabaseAdmin.from("listings").select(LISTING_CARD_SELECT).eq("market_id", ctx.market.id).eq("parent_id", raw.id),
+      supabaseAdmin.from("listings").select(LISTING_CARD_SELECT).eq("market_id", ctx.market.id).eq("parent_id", raw.id).order("created_at"),
       raw.parent_id
         ? supabaseAdmin.from("listings").select("slug, title, status, published_at").eq("market_id", ctx.market.id).eq("id", raw.parent_id).maybeSingle()
         : Promise.resolve({ data: null }),
@@ -68,11 +73,13 @@ export const getListingDetail = createServerFn({ method: "GET" })
         expires_at: raw.expires_at,
         amenities,
       },
-      parent: p && detailPubliclyVisible(p) ? { slug: p.slug, title: p.title } : null,
-      // Child buildings/spaces shown only when they are themselves publicly visible.
+      viewerMode: mode,
+      publiclyVisible: detailPubliclyVisible(raw),
+      parent: p && detailVisibleFor(p, mode) ? { slug: p.slug, title: p.title } : null,
+      // Child buildings/spaces use the same visibility rule as the detail page, before projection.
       children: ((children.data ?? []) as unknown as Parameters<typeof toCard>[0][])
-        .map(toCard)
-        .filter((c) => c.status === "active" || c.status === "leased" || c.status === "expired"),
+        .filter((c) => detailVisibleFor(c, mode))
+        .map(toCard),
     };
   });
 

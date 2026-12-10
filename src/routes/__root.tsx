@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { clearSessionCookie, syncSessionCookie } from "@/lib/account.functions";
 
 import { Toaster } from "@/components/ui/sonner";
+import { AdminProvider, ADMIN_CONTEXT_KEY } from "@/components/admin/AdminProvider";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -132,23 +133,26 @@ function RootShell({ children }: { children: ReactNode }) {
 function DomainSession() {
   const sync = useServerFn(syncSessionCookie);
   const clear = useServerFn(clearSessionCookie);
+  const queryClient = useQueryClient();
   useEffect(() => {
+    const refreshAdmin = () => queryClient.invalidateQueries({ queryKey: ADMIN_CONTEXT_KEY });
     const synchronize = async () => {
       const { data } = await supabase.auth.getSession();
-      if (!data.session) { await clear(); return; }
+      if (!data.session) { await clear(); await refreshAdmin(); return; }
       try { await sync(); }
       catch {
         await supabase.auth.signOut({ scope: "local" });
         await clear();
       }
+      await refreshAdmin();
     };
     void synchronize();
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") void synchronize();
-      if (event === "SIGNED_OUT") void clear();
+      if (event === "SIGNED_OUT") void clear().then(refreshAdmin);
     });
     return () => data.subscription.unsubscribe();
-  }, [sync, clear]);
+  }, [sync, clear, queryClient]);
   return null;
 }
 
@@ -159,7 +163,9 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <DomainSession />
-      <Outlet />
+      <AdminProvider>
+        <Outlet />
+      </AdminProvider>
       <Toaster />
     </QueryClientProvider>
   );

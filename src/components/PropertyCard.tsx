@@ -1,4 +1,5 @@
-import { BedDouble, Bath, Square, MapPin, Building2, Heart } from "lucide-react";
+import { BedDouble, Bath, Square, MapPin, Building2, Heart, Pencil } from "lucide-react";
+import { useAdmin } from "./admin/AdminProvider";
 import { Link } from "@tanstack/react-router";
 import { listingUnavailable, type ListingCardData } from "@/lib/listing-rules";
 import { formatArrangement } from "@/lib/homepage-rules";
@@ -19,6 +20,7 @@ export function PropertyCard({
   const { isFavorite, toggle } = useFavorites();
   const saved = isFavorite(listing.slug);
   const { period } = useRateDisplay();
+  const { isAdminMode, openEditor } = useAdmin();
   const photo = listing.photos?.[0]?.url ?? listingPhoto(listing.property_type);
   return (
     <article
@@ -49,6 +51,11 @@ export function PropertyCard({
         >
           <Heart className={saved ? "fill-primary text-primary" : ""} />
         </Button>
+        {isAdminMode && (
+          <Button type="button" size="sm" onClick={() => openEditor(listing.slug)} className="absolute bottom-3 right-3 z-10 h-7" aria-label={`Edit ${listing.title}`}>
+            <Pencil /> Edit
+          </Button>
+        )}
       </div>
       <div className="p-4">
         <div className="space-y-1">

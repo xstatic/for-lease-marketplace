@@ -1,6 +1,6 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
-import { BedDouble, Bath, Square, Building2, MapPin, Heart, Check, ArrowRight, ChevronRight } from "lucide-react";
+import { BedDouble, Bath, Square, Building2, MapPin, Heart, Check, ArrowRight, ChevronRight, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getListingDetail } from "@/lib/listings.functions";
 import { formatArrangement } from "@/lib/homepage-rules";
@@ -12,6 +12,7 @@ import { PropertyCard } from "@/components/PropertyCard";
 import { ListingGallery } from "@/components/ListingGallery";
 import { RateDisplayToggle } from "@/components/RateDisplayToggle";
 import { useRateDisplay } from "@/hooks/use-rate-display";
+import { useAdmin } from "@/components/admin/AdminProvider";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,7 +55,8 @@ export const Route = createFileRoute("/l/$slug")({
 const STATUS_LABEL: Record<string, string> = { active: "For Lease", pending: "Pending", leased: "Leased", expired: "Expired" };
 
 function ListingPage() {
-  const { chrome, listing: l, children, parent } = Route.useLoaderData();
+  const { chrome, listing: l, children, parent, viewerMode, publiclyVisible } = Route.useLoaderData();
+  const { isAdminMode, openEditor } = useAdmin();
   const { isFavorite, toggle } = useFavorites();
   const { record } = useRecentlyViewed();
   const { period } = useRateDisplay();
@@ -94,11 +96,20 @@ function ListingPage() {
             <h1 className="mt-3 font-display text-3xl font-bold leading-tight sm:text-4xl">{l.title}</h1>
             <p className="mt-2 flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{address}</p>
           </div>
-          <Button variant="outline" size="sm" aria-pressed={saved} onClick={() => toggle(l.slug)}>
-            <Heart className={saved ? "fill-primary text-primary" : ""} />
-            {saved ? "Saved" : "Save"}
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            {isAdminMode && <Button size="sm" onClick={() => openEditor(l.slug)}><Pencil />Edit Listing</Button>}
+            <Button variant="outline" size="sm" aria-pressed={saved} onClick={() => toggle(l.slug)}>
+              <Heart className={saved ? "fill-primary text-primary" : ""} />
+              {saved ? "Saved" : "Save"}
+            </Button>
+          </div>
         </div>
+
+        {viewerMode === "admin" && !publiclyVisible && (
+          <p role="status" className="mt-4 rounded-md border border-primary bg-secondary px-4 py-3 text-sm">
+            Admin preview: this {l.status} listing is hidden from visitors.
+          </p>
+        )}
 
         {l.status !== "active" && (
           <p role="status" className="mt-4 rounded-md border border-border bg-secondary px-4 py-3 text-sm">

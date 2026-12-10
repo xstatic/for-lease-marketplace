@@ -1,0 +1,74 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest, setCookie, deleteCookie } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
+import { editorErrorMessage, saveListingSchema, VIEW_MODE_COOKIE } from "./listing-editor-rules";
+
+/**
+ * Toolbar context. Reveals nothing (no markets, no email) unless the request carries a verified
+ * Master Admin session bound to this regional host.
+ */
+export const getRegionalAdminContext = createServerFn({ method: "GET" }).handler(async () => {
+  const request = getRequest();
+  const { requestViewerMode, adminDirectory } = await import("./admin-listings.server");
+  const { resolveMarketByHostname, hostnameFromUrl } = await import("./market.server");
+  const host = hostnameFromUrl(request.url);
+  const market = await resolveMarketByHostname(host);
+  if (!market || market.kind !== "regional") return { isMasterAdmin: false as const };
+  const viewer = await requestViewerMode(request);
+  if (!viewer.isMasterAdmin || !viewer.userId) return { isMasterAdmin: false as const };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [{ data: user }, directory] = await Promise.all([supabaseAdmin.auth.admin.getUserById(viewer.userId), adminDirectory()]);
+  return {
+    isMasterAdmin: true as const,
+    mode: viewer.mode,
+    email: user.user?.email ?? "",
+    currentHost: host,
+    marketName: market.displayName,
+    marketStatus: market.status,
+    ...directory,
+  };
+});
+
+/** View as Visitor toggle: a host-only cookie read by server reads; the sign-in session is untouched. */
+export const setViewMode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth, requireDomainSession, requireMasterAdmin])
+  .inputValidator((d) => z.object({ mode: z.enum(["admin", "visitor"]) }).parse(d))
+  .handler(({ data }) => {
+    if (data.mode === "visitor") setCookie(VIEW_MODE_COOKIE, "visitor", { httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+    else deleteCookie(VIEW_MODE_COOKIE, { path: "/" });
+    return { mode: data.mode };
+  });
+
+export const getListingForEdit = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth, requireDomainSession, requireMasterAdmin])
+  .inputValidator((d) => z.object({ slug: z.string().min(1).max(200) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { listingForEdit } = await import("./admin-listings.server");
+    const listing = await listingForEdit(context.domainSession.market.id, data.slug);
+    if (!listing) throw new Error("This listing is not part of this marketplace.");
+    return listing;
+  });
+
+/** Atomic save: listing, arrangements and media in one database transaction. */
+export const saveListingAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth, requireDomainSession, requireMasterAdmin])
+  .inputValidator((d) => saveListingSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: savedAt, error } = await supabaseAdmin.rpc("admin_save_listing", {
+      _actor: context.userId,
+      _market: context.domainSession.market.id,
+      _listing: data.listingId,
+      _expected_updated_at: data.expectedUpdatedAt,
+      _listing_data: data.listing,
+      _arrangements: data.arrangements,
+      _media: data.media,
+    });
+    if (error) {
+      console.error("saveListingAdmin failed", error.code, error.message);
+      return { ok: false as const, message: editorErrorMessage(error.code, error.message) };
+    }
+    return { ok: true as const, updatedAt: String(savedAt) };
+  });

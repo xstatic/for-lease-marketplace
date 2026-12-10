@@ -911,6 +911,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_save_listing: {
+        Args: {
+          _actor: string
+          _arrangements: Json
+          _expected_updated_at: string
+          _listing: string
+          _listing_data: Json
+          _market: string
+          _media: Json
+        }
+        Returns: string
+      }
       can_access_market_row: {
         Args: { _market: string; _owner: string }
         Returns: boolean

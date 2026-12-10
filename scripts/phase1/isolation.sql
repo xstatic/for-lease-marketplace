@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 27 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 34 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -9,7 +9,7 @@ DECLARE
   u1 uuid := gen_random_uuid(); u2 uuid := gen_random_uuid(); u3 uuid := gen_random_uuid(); s3 uuid := gen_random_uuid();
   lid uuid; uid uuid; cid uuid; msid uuid;
   s1 uuid := gen_random_uuid(); s2 uuid := gen_random_uuid(); s1m uuid := gen_random_uuid();
-  n int;
+  n int; g2 uuid; g2at timestamptz; g2l jsonb; g2a jsonb; g2m jsonb;
   adm uuid := (SELECT user_id FROM public.user_roles WHERE role='master_admin' LIMIT 1); sa uuid := gen_random_uuid(); sam uuid := gen_random_uuid();
 BEGIN
   INSERT INTO public.market_memberships (user_id, market_id, account_type) VALUES (u1, dab, 'landlord'), (u2, dab, 'renter'), (u1, mia, 'renter');
@@ -265,5 +265,58 @@ BEGIN
   BEGIN INSERT INTO public.test_records (body) VALUES ('no member'); RAISE EXCEPTION 'FAIL 27e: non-member customer wrote';
   EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
 
-  RAISE EXCEPTION 'ALL 27 CHECKS PASSED (rolled back, no data kept)';
+  -- 28-34. Gate 2 atomic Master Admin listing save (admin_save_listing)
+  RESET ROLE;
+  INSERT INTO public.listings (market_id, owner_id, category, status, title, street_address, city, state, postal_code, slug, location, attributes)
+    VALUES (dab, NULL, 'residential', 'draft', 'G2 Original', '9 Gate Two Way', 'Daytona Beach', 'FL', '32118', '', 'SRID=4326;POINT(-81.02 29.21)', '{"keep": 1}')
+    RETURNING id, updated_at INTO g2, g2at;
+  INSERT INTO public.listing_arrangements (listing_id, market_id, arrangement_type, price_amount, billing_period) VALUES (g2, dab, 'lease', 1000, 'month');
+  g2l := jsonb_build_object('title','G2 Edited','description',null,'category','residential','is_mixed_use',false,'property_type','condo',
+    'status','active','street_address','9 Gate Two Way','unit','2B','city','Daytona Beach','state','FL','postal_code','32118',
+    'lat',29.21,'lng',-81.02,'bedrooms',2,'bathrooms',1,'square_feet',900,'is_featured',false,'expires_at',null,
+    'attributes',jsonb_build_object('amenities',jsonb_build_array('Pool')));
+  g2a := jsonb_build_array(
+    jsonb_build_object('arrangement_type','annual','price_amount',2000,'price_basis','total','billing_period','month','terms','{}'::jsonb,'is_active',true),
+    jsonb_build_object('arrangement_type','seasonal','price_amount',4000,'price_basis','total','billing_period','month','terms','{}'::jsonb,'is_active',true));
+  g2m := jsonb_build_array(jsonb_build_object('storage_path','https://example.com/a.jpg','caption','Front','is_cover',true));
+
+  -- 28. browsers (authenticated role) cannot call the save function at all
+  SET LOCAL ROLE authenticated;
+  BEGIN PERFORM public.admin_save_listing(adm, dab, g2, g2at, g2l, g2a, g2m); RAISE EXCEPTION 'FAIL 28: authenticated role executed admin save';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
+  -- 29. non-admin actor rejected
+  BEGIN PERFORM public.admin_save_listing(u1, dab, g2, g2at, g2l, g2a, g2m); RAISE EXCEPTION 'FAIL 29: non-admin actor saved a listing';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- 30. listing from another market rejected
+  BEGIN PERFORM public.admin_save_listing(adm, mia, g2, g2at, g2l, g2a, g2m); RAISE EXCEPTION 'FAIL 30: cross-market admin save accepted';
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+  -- 31. a bad arrangement rolls back the whole save (no partial listing update)
+  BEGIN
+    PERFORM public.admin_save_listing(adm, dab, g2, g2at, g2l,
+      g2a || jsonb_build_array(jsonb_build_object('arrangement_type','x','price_amount',3,'price_basis','per_sq_ft','billing_period','year')), g2m);
+    RAISE EXCEPTION 'FAIL 31a: per-SF residential arrangement accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT title FROM public.listings WHERE id = g2) <> 'G2 Original'
+     OR (SELECT count(*) FROM public.listing_arrangements WHERE listing_id = g2) <> 1
+     OR (SELECT count(*) FROM public.listing_media WHERE listing_id = g2) <> 0 THEN RAISE EXCEPTION 'FAIL 31b: partial save left behind'; END IF;
+  -- 32. out-of-boundary location rejected, nothing changed
+  BEGIN PERFORM public.admin_save_listing(adm, dab, g2, g2at, g2l || '{"lat":25.79,"lng":-80.13}', g2a, g2m); RAISE EXCEPTION 'FAIL 32a: out-of-boundary edit accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT title FROM public.listings WHERE id = g2) <> 'G2 Original' THEN RAISE EXCEPTION 'FAIL 32b: boundary failure left changes'; END IF;
+  -- 33. stale editor copy rejected
+  BEGIN PERFORM public.admin_save_listing(adm, dab, g2, '2000-01-01'::timestamptz, g2l, g2a, g2m); RAISE EXCEPTION 'FAIL 33: stale save accepted';
+  EXCEPTION WHEN serialization_failure THEN NULL; END;
+  -- 34. successful save replaces arrangements and media together; structure and unknown attributes kept
+  PERFORM public.admin_save_listing(adm, dab, g2, g2at, g2l, g2a, g2m);
+  IF (SELECT title FROM public.listings WHERE id = g2) <> 'G2 Edited' THEN RAISE EXCEPTION 'FAIL 34a: listing not saved'; END IF;
+  IF (SELECT count(*) FROM public.listing_arrangements WHERE listing_id = g2) <> 2
+     OR (SELECT count(*) FROM public.listing_media WHERE listing_id = g2 AND is_cover) <> 1 THEN RAISE EXCEPTION 'FAIL 34b: arrangements/media not replaced'; END IF;
+  IF (SELECT slug FROM public.listings WHERE id = g2) <> '9-gate-two-way-daytona-beach-fl-32118' AND (SELECT slug FROM public.listings WHERE id = g2) NOT LIKE '9-gate-two-way%'
+     OR (SELECT market_id FROM public.listings WHERE id = g2) <> dab OR (SELECT owner_id FROM public.listings WHERE id = g2) IS NOT NULL
+     THEN RAISE EXCEPTION 'FAIL 34c: structural fields changed'; END IF;
+  IF (SELECT attributes->>'keep' FROM public.listings WHERE id = g2) IS DISTINCT FROM '1'
+     OR (SELECT published_at FROM public.listings WHERE id = g2) IS NULL THEN RAISE EXCEPTION 'FAIL 34d: attributes/publication not handled'; END IF;
+
+  RAISE EXCEPTION 'ALL 34 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;
