@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 34 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 36 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -318,5 +318,15 @@ BEGIN
   IF (SELECT attributes->>'keep' FROM public.listings WHERE id = g2) IS DISTINCT FROM '1'
      OR (SELECT published_at FROM public.listings WHERE id = g2) IS NULL THEN RAISE EXCEPTION 'FAIL 34d: attributes/publication not handled'; END IF;
 
-  RAISE EXCEPTION 'ALL 34 CHECKS PASSED (rolled back, no data kept)';
+  -- 35. session refresh single-flight records are server-only (no browser role can read or write)
+  IF has_table_privilege('anon', 'public.session_refresh_flights', 'SELECT') OR has_table_privilege('authenticated', 'public.session_refresh_flights', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.session_refresh_flights', 'INSERT')
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.session_refresh_flights'::regclass)
+     THEN RAISE EXCEPTION 'FAIL 35: session_refresh_flights reachable from browsers'; END IF;
+  -- 36. a refresh token hash can be claimed only once (single-flight primary key)
+  INSERT INTO public.session_refresh_flights (rt_hash) VALUES ('iso-test-hash');
+  BEGIN INSERT INTO public.session_refresh_flights (rt_hash) VALUES ('iso-test-hash'); RAISE EXCEPTION 'FAIL 36: duplicate refresh claim accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+
+  RAISE EXCEPTION 'ALL 36 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;
