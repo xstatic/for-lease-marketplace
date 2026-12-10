@@ -17,6 +17,11 @@
 - 34/34 permanent rollback database checks (7 new: browser role cannot call save, non-admin rejected, cross-market rejected, failed arrangement rolls back the whole save, out-of-boundary edit rejected with no change, stale save rejected, successful save replaces arrangements/photos while keeping structure and unknown attributes).
 - Clean typecheck. Local browser check: signed-out visitors see no toolbar or pill and get 404 on the Prelaunch homepage, no page errors.
 
+## Production (December 10, 2026, revision 95990dc)
+- Published; new build confirmed served on daytonabeachforlease.com.
+- Fresh six-host manifest: 6/6 anonymous smoke checks passed (three sign-in pages rendered, three www 301s preserving path and query); lovable.app returns 404. Authenticated checks remain outstanding (no genuine per-host sessions).
+- Security scan: no findings.
+
 ## Outstanding limitations
 - Signed-in toolbar, editor and View as Visitor UAT must be done by the owner: automation cannot create a genuine market-bound session.
 - Photos are added by https address; file upload is not part of this gate.
