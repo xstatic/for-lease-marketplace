@@ -1,5 +1,7 @@
-import type { ResolvedMarket } from "./market.server";
-import { readCookie, SESSION_COOKIE, SESSION_COOKIE_MAX_AGE, sessionIsActive } from "./session-rules";
+import { setCookie, deleteCookie } from "@tanstack/react-start/server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { hostnameFromUrl, lookupHost, type ResolvedMarket } from "./market.server";
+import { readCookie, SESSION_COOKIE, SESSION_COOKIE_MAX_AGE, SESSION_INACTIVITY_MS, sessionIsActive } from "./session-rules";
 import {
   accessTokenUnexpired, decodeJwtClaims, PEER_REFRESH_WINDOW_MS, REFRESH_COOKIE, serializeCookie,
 } from "./session-recovery-rules";
@@ -118,8 +120,6 @@ export function recoveryCookies(r: RecoveryResult): string[] {
 
 /** Production dependencies: auth server over HTTP, bindings and flights via the server-only admin client. */
 export async function liveRecoveryDeps(): Promise<RecoveryDeps> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { lookupHost } = await import("./market.server");
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   return {
@@ -154,8 +154,11 @@ export async function liveRecoveryDeps(): Promise<RecoveryDeps> {
       return { marketId: data.market_id, lastActiveAt: data.last_active_at, revokedAt: data.revoked_at };
     },
     async touch(s) {
-      const { touchBinding } = await import("./domain-session.server");
-      await touchBinding(s);
+      const { error } = await supabaseAdmin.from("session_markets")
+        .update({ last_active_at: new Date().toISOString() })
+        .eq("session_id", s.sessionId).eq("user_id", s.userId).eq("market_id", s.market.id)
+        .is("revoked_at", null).gt("last_active_at", new Date(Date.now() - SESSION_INACTIVITY_MS).toISOString());
+      if (error) throw new Error("Session activity could not be recorded");
     },
     async claimFlight(hash) {
       await supabaseAdmin.from("session_refresh_flights").delete().lt("created_at", new Date(Date.now() - 86_400_000).toISOString());
@@ -186,18 +189,20 @@ export function recoverForRequest(request: Request): Promise<RecoveryResult> {
   const cached = perRequest.get(request);
   if (cached) return cached;
   const p = (async () => {
-    const { hostnameFromUrl } = await import("./market.server");
     const r = await verifyOrRecoverSession(
       { cookieHeader: request.headers.get("cookie"), hostname: hostnameFromUrl(request.url), touch: false },
       await liveRecoveryDeps(),
     );
-    if (r.tokens || r.clear) {
-      const { storeSessionCookies, clearSessionCookies } = await import("./session-cookie.server");
-      try {
-        if (r.tokens) storeSessionCookies(r.tokens.accessToken, r.tokens.refreshToken);
-        else clearSessionCookies();
-      } catch { /* outside a handler: nothing to store */ }
-    }
+    const opts = { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: SESSION_COOKIE_MAX_AGE } as const;
+    try {
+      if (r.tokens) {
+        setCookie(SESSION_COOKIE, r.tokens.accessToken, opts);
+        setCookie(REFRESH_COOKIE, r.tokens.refreshToken, opts);
+      } else if (r.clear) {
+        deleteCookie(SESSION_COOKIE, { path: "/" });
+        deleteCookie(REFRESH_COOKIE, { path: "/" });
+      }
+    } catch { /* outside a handler: nothing to store */ }
     return r;
   })();
   perRequest.set(request, p);

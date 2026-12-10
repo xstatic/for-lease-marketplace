@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hostnameFromUrl, lookupHost, type ResolvedMarket } from "./market.server";
 import { sessionIsActive } from "./session-rules";
+import { recoverForRequest } from "./session-recovery.server";
 
 export type ActiveDomainSession = {
   userId: string;
@@ -72,7 +73,6 @@ export async function isMasterAdmin(userId: string): Promise<boolean> {
 
 /** Cookie-based SSR/session bootstrap with silent recovery. Never trusts a user id or market from the browser. */
 export async function adminSessionFromCookie(request: Request): Promise<ActiveDomainSession | null> {
-  const { recoverForRequest } = await import("./session-recovery.server");
   const { session } = await recoverForRequest(request);
   if (!session || !(await isMasterAdmin(session.userId))) return null;
   return session;

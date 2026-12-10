@@ -2,3 +2,8 @@
 - Listing edits go only through `admin_save_listing` (service_role-only, Master Admin actor, bound market, optimistic `updated_at`), called by `saveListingAdmin`. Why: listing, arrangements and media save atomically and structural fields (market, slug, owner, parent, node type) stay protected.
 - Editor fields come from `EDITOR_SECTIONS` in `src/lib/listing-editor-rules.ts`; `attributes` are merged, never replaced, and arrangement `terms` round-trip untouched. Why: the future Field & Filter Manager can supply definitions without editor rework.
 - Admin vs visitor presentation comes from `requestViewerMode` (verified cookie session + `fl_view` cookie); every public read applies `detailVisibleFor(row, mode)`. Why: View as Visitor must enforce anonymous data rules, not just hide controls.
+
+# Session recovery and marketplace switching
+- Cookie sessions (Prelaunch gate, SSR admin, server fns) go through `verifyOrRecoverSession` in `src/lib/session-recovery.server.ts`: HttpOnly host-only `fl_at` + `fl_rt`; an expired access token is never trusted, the refresh token is spent single-flight (`session_refresh_flights`) and the new token verified before the `session_markets` check; the browser and cookies are reconciled to the newest pair by `reconcileSession`. Why: silent recovery without SSO or reliance on the provider's refresh grace period.
+- Only page views (document requests, in-app navigation via `recordActivity`) renew the 30-day inactivity window; refreshes and background calls never do. Why: owner rule.
+- Marketplace switching uses `?fl_nav=admin` only as a routing hint (sign-in redirect / strip), never authorization; `return_to` passes `safeReturnTo`. Why: no credentials in URLs, no open redirects.

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { recoverForRequest } from "./session-recovery.server";
 
 export async function hasTesterRole(userId: string): Promise<boolean> {
   const { data: roles } = await supabaseAdmin
@@ -11,7 +12,6 @@ export async function hasTesterRole(userId: string): Promise<boolean> {
  * user holds Master Admin or UAT Tester. Does not renew inactivity (page views do that).
  */
 export async function isVerifiedTester(request: Request, marketId: string): Promise<boolean> {
-  const { recoverForRequest } = await import("./session-recovery.server");
   const { session } = await recoverForRequest(request);
   if (!session || session.market.id !== marketId || session.market.kind !== "regional") return false;
   return hasTesterRole(session.userId);

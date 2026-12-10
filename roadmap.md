@@ -74,3 +74,11 @@
 - [x] Editor single section, Previous/Next, heavier headings, readable values, full-screen mobile
 - [x] Mobile listing action row; horizontal overflow fixed
 - Deferred: parent reassignment & structural conversion → FLM Listings Manager; photo uploads, geocoding, conditional fields, account saved-listing sync → respective phases
+
+## Session recovery and marketplace switching — authorized December 10, 2026
+- [x] Shared silent recovery (HttpOnly access + refresh cookies, single-flight refresh, verified before access)
+- [x] Browser/cookie token reconciliation across tabs, hydration and concurrent requests
+- [x] Only page views renew the 30-day inactivity window
+- [x] Switcher: no Sign in links; credential-free `fl_nav=admin` intent; validated `return_to`
+- [x] Permanent tests (session-recovery.test.ts) and isolation checks 35–36
+- [ ] Owner UAT on the live domains (needs owner sign-in)

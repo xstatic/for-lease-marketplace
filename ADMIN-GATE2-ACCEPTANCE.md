@@ -37,3 +37,10 @@
 ### Approved deferrals
 - Parent building reassignment and structural listing conversion → FLM Listings Manager.
 - Photo uploads, automatic geocoding, conditional field applicability, authenticated saved-listing sync → their respective development phases.
+
+## Session recovery and marketplace switching (December 10, 2026)
+- Expired access tokens are never trusted; the refresh token is spent once (single-flight) and the new token verified before the domain binding check.
+- Browser and server cookies reconcile to the newest verified pair; other tabs follow via storage events; supabase-js serializes refreshes across tabs.
+- Only page views renew inactivity; refreshes and background calls do not.
+- Marketplace switcher links carry only `?fl_nav=admin`; unauthorized visitors without it still see the unavailable page; Live stays public; `return_to` is restricted to same-site paths.
+- Results: 104/104 unit tests (32 new), 36/36 isolation checks.
