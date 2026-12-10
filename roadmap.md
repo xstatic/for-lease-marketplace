@@ -82,3 +82,6 @@
 - [x] Switcher: no Sign in links; credential-free `fl_nav=admin` intent; validated `return_to`
 - [x] Permanent tests (session-recovery.test.ts) and isolation checks 35–36
 - [ ] Owner UAT on the live domains (needs owner sign-in)
+
+## Switcher authentication badges (done)
+- Green SWITCH / red SIGN IN badges per browser; checkmark for current marketplace; browser id stripped from URL.
