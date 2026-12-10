@@ -85,7 +85,7 @@ function ListingPage() {
           <span className="text-foreground">{l.title}</span>
         </nav>
 
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+        <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap gap-2">
               <span className={`rounded px-2 py-1 text-[10px] font-bold uppercase text-primary-foreground ${l.category === "commercial" ? "bg-marine" : "bg-primary"}`}>{categoryLabel}</span>
@@ -96,7 +96,7 @@ function ListingPage() {
             <h1 className="mt-3 font-display text-3xl font-bold leading-tight sm:text-4xl">{l.title}</h1>
             <p className="mt-2 flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{address}</p>
           </div>
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="row-start-1 flex flex-wrap gap-2 sm:col-start-2 sm:justify-end">
             {isAdminMode && <Button size="sm" onClick={() => openEditor(l.slug)}><Pencil />Edit Listing</Button>}
             <Button variant="outline" size="sm" aria-pressed={saved} onClick={() => toggle(l.slug)}>
               <Heart className={saved ? "fill-primary text-primary" : ""} />

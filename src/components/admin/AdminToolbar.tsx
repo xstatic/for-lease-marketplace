@@ -41,53 +41,61 @@ export function AdminToolbar({ context, onViewAsVisitor, onEdit }: {
     }
   };
 
-  const item = "inline-flex h-full items-center gap-1.5 px-3 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+  const item = "inline-flex h-full items-center gap-1.5 px-2 text-xs font-medium hover:bg-muted sm:px-3 focus-visible:outline-2 focus-visible:outline-ring";
   return (
-    <div role="toolbar" aria-label="Master Admin toolbar" className="theme-command sticky top-0 z-40 flex h-10 items-stretch border-b border-border bg-background text-foreground">
+    <div role="toolbar" aria-label="Master Admin toolbar" className="theme-command sticky top-0 z-40 flex h-10 max-w-full overflow-x-clip items-stretch border-b border-border bg-background text-foreground">
       {context.managementHost && (
         <a href={`https://${context.managementHost}/`} className={`${item} font-bold text-primary`} title="ForLeaseManager">FLM</a>
       )}
       <DropdownMenu>
-        <DropdownMenuTrigger className={item}>
-          <LayoutGrid className="size-3.5" />
-          <span className="max-w-40 truncate">{context.marketName}</span>
-          <ChevronDown className="size-3" />
+        <DropdownMenuTrigger className={`${item} min-w-0 shrink`}>
+          <LayoutGrid className="hidden size-3.5 shrink-0 sm:block" />
+          <span className="min-w-0 max-w-24 truncate sm:max-w-48">{context.marketName}</span>
+          <ChevronDown className="size-3 shrink-0" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuContent align="start" className="w-max min-w-64 max-w-[calc(100vw-1rem)]">
           <DropdownMenuLabel>Switch marketplace</DropdownMenuLabel>
-          {context.markets.map((m) => (
-            <DropdownMenuItem key={m.hostname} asChild>
-              <a href={`https://${m.hostname}/`} className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  {m.hostname === context.currentHost ? <Check className="size-3.5" /> : <span className="size-3.5" />}
-                  {m.name}
-                </span>
-                {m.status !== "live" && <span className="text-[10px] uppercase text-muted-foreground">{m.status}</span>}
-              </a>
-            </DropdownMenuItem>
-          ))}
+          {context.markets.map((m) => {
+            const current = m.hostname === context.currentHost;
+            return (
+              <div key={m.hostname} className="flex items-center gap-1">
+                <DropdownMenuItem asChild className="min-w-0 flex-1">
+                  <a href={`https://${m.hostname}/`} className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-2 whitespace-nowrap">
+                      {current ? <Check className="size-3.5 shrink-0" /> : <span className="size-3.5 shrink-0" />}
+                      {m.name}
+                    </span>
+                    {m.status !== "live" && <span className="text-[10px] uppercase text-muted-foreground">{m.status}</span>}
+                  </a>
+                </DropdownMenuItem>
+                {!current && (
+                  <DropdownMenuItem asChild className="shrink-0 text-xs font-semibold text-primary">
+                    <a href={`https://${m.hostname}/account`} aria-label={`Sign in to ${m.name}`}>Sign in</a>
+                  </DropdownMenuItem>
+                )}
+              </div>
+            );
+          })}
+          <p className="px-2 pb-1.5 pt-1 text-[11px] text-muted-foreground">Each marketplace needs its own sign-in.</p>
         </DropdownMenuContent>
       </DropdownMenu>
       {slug && (
-        <button type="button" className={item} onClick={() => onEdit(slug)}>
+        <button type="button" className={`${item} shrink-0 whitespace-nowrap`} onClick={() => onEdit(slug)}>
           <Pencil className="size-3.5" /> Edit Listing
         </button>
       )}
-      {!slug && (pathname === "/" || pathname === "/search") && (
-        <span className="hidden items-center px-3 text-xs text-muted-foreground sm:inline-flex">Use Edit on any listing card</span>
-      )}
-      <button type="button" className={item} onClick={onViewAsVisitor}>
+      <button type="button" className={`${item} shrink-0`} onClick={onViewAsVisitor} aria-label="View as Visitor">
         <Eye className="size-3.5" /> <span className="hidden sm:inline">View as Visitor</span>
       </button>
-      <div className="ml-auto flex">
+      <div className="ml-auto flex shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger className={item} aria-label="Admin account menu">
             <UserRound className="size-3.5" />
-            <span className="hidden max-w-48 truncate md:inline">{context.email}</span>
+            <span className="hidden max-w-64 truncate md:inline">{context.email}</span>
             <ChevronDown className="size-3" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="truncate">{context.email}</DropdownMenuLabel>
+          <DropdownMenuContent align="end" className="w-max min-w-56 max-w-[calc(100vw-1rem)]">
+            <DropdownMenuLabel className="break-all">{context.email}</DropdownMenuLabel>
             <DropdownMenuItem asChild><Link to="/account">Account</Link></DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void signOut(false)}>Sign out of this site</DropdownMenuItem>

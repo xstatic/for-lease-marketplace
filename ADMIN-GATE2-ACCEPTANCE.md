@@ -28,3 +28,12 @@
 - Location is edited as latitude/longitude; no address geocoding.
 - Homepage and Search remain Active-only in admin mode; non-public listings are reached by their /l/ address.
 - Obsolete passkey tables and custom development preview remain deferred as previously documented.
+
+## Gate 2 corrections (owner UAT, Dec 10 2026)
+- Toolbar: per-marketplace "Sign in" link in the switcher; removed the "Use Edit on any listing card" hint; dropdowns size to full names and emails; Edit Listing never wraps; toolbar fits mobile width (cause of the listing page's horizontal overflow).
+- Editor: one section open at a time, Previous/Next section navigation, heavier section headings, human-readable option values, edge-to-edge full-screen on mobile.
+- Mobile listing page: Edit Listing and Save sit on their own row above the title and address.
+
+### Approved deferrals
+- Parent building reassignment and structural listing conversion → FLM Listings Manager.
+- Photo uploads, automatic geocoding, conditional field applicability, authenticated saved-listing sync → their respective development phases.

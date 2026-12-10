@@ -145,6 +145,22 @@ export const EDITOR_SECTIONS: EditorSection[] = [
   ] },
 ];
 
+const OPTION_LABELS: Record<string, string> = {
+  residential: "Residential", commercial: "Commercial",
+  draft: "Draft", active: "Active", pending: "Pending", leased: "Leased", expired: "Expired", inactive: "Inactive", archived: "Archived",
+  night: "Per night", week: "Per week", month: "Per month", year: "Per year",
+  total: "Total", per_sq_ft: "Per sq ft",
+  annual: "Annual lease", seasonal: "Seasonal rental", short_term: "Short-term rental", corporate: "Corporate housing", commercial_lease: "Commercial lease", lease: "Lease",
+};
+
+/** Existing arrangement types offered in the editor; stored values outside this list are kept as-is. */
+export const ARRANGEMENT_TYPES = ["annual", "seasonal", "short_term", "corporate", "commercial_lease"] as const;
+
+/** Human-readable label for a stored option value (falls back to a title-cased value). */
+export function optionLabel(value: string): string {
+  return OPTION_LABELS[value] ?? value.split("_").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
 export function fieldVisible(field: EditorField, category: "residential" | "commercial"): boolean {
   return !field.categories || field.categories.includes(category);
 }

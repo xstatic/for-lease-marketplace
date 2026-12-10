@@ -73,3 +73,14 @@ describe("save failures report that nothing changed", () => {
     expect(editorErrorMessage(undefined)).toMatch(/Nothing was changed/);
   });
 });
+
+import { optionLabel as gate2OptionLabel } from "@/lib/listing-editor-rules";
+describe("Gate 2 corrections: human-readable editor values", () => {
+  it("labels stored values for display", () => {
+    expect(gate2OptionLabel("commercial_lease")).toBe("Commercial lease");
+    expect(gate2OptionLabel("per_sq_ft")).toBe("Per sq ft");
+    expect(gate2OptionLabel("month")).toBe("Per month");
+    expect(gate2OptionLabel("pending")).toBe("Pending");
+    expect(gate2OptionLabel("triple_net_custom")).toBe("Triple Net Custom");
+  });
+});
