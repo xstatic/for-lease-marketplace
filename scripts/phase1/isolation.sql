@@ -329,8 +329,8 @@ BEGIN
   EXCEPTION WHEN unique_violation THEN NULL; END;
 
   -- 37. the informational browser id cannot be written by browsers and grants no database access
-  IF has_column_privilege('authenticated', 'public.session_markets', 'client_instance_id', 'UPDATE')
-     OR has_column_privilege('anon', 'public.session_markets', 'client_instance_id', 'UPDATE')
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.session_markets'::regclass)
+     OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='session_markets' AND cmd IN ('UPDATE','ALL','INSERT'))
      THEN RAISE EXCEPTION 'FAIL 37a: browsers can write client_instance_id'; END IF;
   UPDATE public.session_markets SET client_instance_id = gen_random_uuid() WHERE session_id = s1m;
   PERFORM set_config('request.jwt.claims', json_build_object('sub',u1,'role','authenticated','session_id',s1m)::text, true);
