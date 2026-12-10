@@ -149,7 +149,7 @@ describe("concurrent refresh is single-flight", () => {
     const w = world({ validRefresh: new Set() });
     const expired = cookies(jwt({ expS: NOW / 1000 - 10 }), "rt-1");
     const results = await Promise.all([1, 2, 3].map(() => verifyOrRecoverSession({ cookieHeader: expired, hostname: host, touch: false }, w.deps)));
-    expect(results.every((r) => r.session === null)).toBe(true);
+    expect(results.every((r) => r.session === null && r.clear)).toBe(true);
     expect(w.calls.refresh).toBe(1);
   });
 

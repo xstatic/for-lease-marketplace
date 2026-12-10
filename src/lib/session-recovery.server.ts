@@ -96,7 +96,8 @@ export async function verifyOrRecoverSession(
   // Another request is spending this exact refresh token: wait for its verified outcome.
   for (let i = 0; i < 20; i++) {
     const f = await deps.readFlight(hash);
-    if (!f || f.state === "failed") return NONE(false);
+    if (!f) return NONE(false);
+    if (f.state === "failed") return NONE(true); // this refresh token is known to be rejected
     if (f.state === "done") {
       if (deps.now() - f.createdAt > PEER_REFRESH_WINDOW_MS || !f.userId || !f.sessionId) return NONE(false);
       const s = await boundHere(deps, f.userId, f.sessionId, input.hostname);
