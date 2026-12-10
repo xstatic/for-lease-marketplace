@@ -92,6 +92,13 @@
       "when": 1796907946323,
       "tag": "0012_gate2_admin_save_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796908324368,
+      "tag": "0013_fix_listing_media_trigger",
+      "breakpoints": true
     }
   ]
 }
