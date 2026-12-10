@@ -8,3 +8,6 @@
 - Only page views (document requests, in-app navigation via `recordActivity`) renew the 30-day inactivity window; refreshes and background calls never do. Why: owner rule.
 - Marketplace switching uses `?fl_nav=admin` only as a routing hint (sign-in redirect / strip), never authorization; `return_to` passes `safeReturnTo`. Why: no credentials in URLs, no open redirects.
 - Switcher badges come from `fl_cid` (HttpOnly host-only cookie, adopted from `?fl_cid=` on a switch link then stripped by a 302) matched to `session_markets.client_instance_id`; it is informational only and never authorizes. Why: browser-specific SWITCH/SIGN IN without SSO or user-only DB inference.
+
+# FLM Command Center (Gate 3A)
+- FLM Command Center (`/admin`, `/admin/account`) uses `CommandShell`; sidebar items come from `NAV_ITEMS` in `src/lib/dashboard-rules.ts` and list only built modules; market context is the `market` search param, unknown values mean All Marketplaces. Why: owner rule, no placeholder modules or dashboard customization.
