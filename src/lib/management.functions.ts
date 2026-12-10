@@ -27,3 +27,10 @@ export const getManagementAdminAccount = createServerFn({ method: "GET" }).handl
 });
 
 export type ManagementHomepageData = NonNullable<Awaited<ReturnType<typeof getManagementHomepage>>>;
+
+export const getDashboard = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ market: z.string().max(80).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const { dashboardData } = await import("./dashboard.server");
+    return dashboardData(getRequest(), data.market);
+  });

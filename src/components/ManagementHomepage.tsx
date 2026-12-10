@@ -40,7 +40,7 @@ export function ManagementHomepage({ data }: { data: ManagementHomepageData }) {
         access_token: result.session.accessToken,
         refresh_token: result.session.refreshToken,
       });
-      await navigate({ to: "/admin/account", replace: true });
+      await navigate({ to: "/admin", search: {}, replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Request could not be completed");
     } finally {

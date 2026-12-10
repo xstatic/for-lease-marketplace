@@ -6,8 +6,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { getManagementAdminAccount } from "@/lib/management.functions";
 import { clearSessionCookie, signOutLocal, signOutNetwork } from "@/lib/account.functions";
 import { Button } from "@/components/ui/button";
+import { CommandShell } from "@/components/admin/CommandShell";
+import { resolveScope } from "@/lib/dashboard-rules";
 
 export const Route = createFileRoute("/admin/account")({
+  validateSearch: (s: Record<string, unknown>): { market?: string } =>
+    typeof s["market"] === "string" && s["market"] ? { market: s["market"] } : {},
   loader: async () => {
     const account = await getManagementAdminAccount();
     if (!account) throw redirect({ to: "/", replace: true });
@@ -35,6 +39,8 @@ function AdminAccountPage() {
   const networkSignOut = useServerFn(signOutNetwork);
   const clearCookie = useServerFn(clearSessionCookie);
   const navigate = useNavigate();
+  const { market } = Route.useSearch();
+  const scope = resolveScope(market, account.markets.map((m) => ({ ...m, id: m.slug, hostname: "", status: "" })));
 
   const signOut = async (network: boolean) => {
     if (busy) return;
@@ -52,12 +58,10 @@ function AdminAccountPage() {
   };
 
   return (
-    <main className="min-h-screen bg-secondary px-5 py-10 font-sans text-foreground">
-      <div className="mx-auto max-w-2xl space-y-6">
+    <CommandShell title="Security" markets={account.markets} scope={scope}>
+      <div className="max-w-2xl space-y-6">
         <header>
-          <p className="text-sm font-medium text-muted-foreground">For Lease Manager</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Master Admin security</h1>
-          <p className="mt-3 text-sm text-muted-foreground">Signed in as {account.email}. This is an independent session on {account.hostname}.</p>
+          <p className=" text-sm text-muted-foreground">Signed in as {account.email}. This is an independent session on {account.hostname}.</p>
         </header>
         <section className="rounded-lg border border-border bg-card p-5">
           <h2 className="font-semibold">Domain sessions</h2>
@@ -68,6 +72,6 @@ function AdminAccountPage() {
           </div>
         </section>
       </div>
-    </main>
+    </CommandShell>
   );
 }

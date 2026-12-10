@@ -79,5 +79,9 @@ export async function managementAdminAccount(request: Request) {
   const session = await adminSessionFromCookie(request);
   if (!session || session.market.id !== host.market.id) return null;
   const { data: user } = await supabaseAdmin.auth.admin.getUserById(session.userId);
-  return { email: user.user?.email ?? "Master Admin", hostname: host.hostname };
+  const directory = await managementDirectory();
+  return {
+    email: user.user?.email ?? "Master Admin", hostname: host.hostname,
+    markets: directory.map((m) => ({ slug: m.slug, name: m.name })),
+  };
 }

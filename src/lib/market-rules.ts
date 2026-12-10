@@ -47,7 +47,7 @@ export function decideServing(input: {
 
 /** The management host exposes only its login, security page and infrastructure assets. */
 export function isManagementPathAllowed(pathname: string): boolean {
-  if (["/", "/admin/account", "/auth/confirm", "/robots.txt", "/sitemap.xml"].includes(pathname)) return true;
+  if (["/", "/admin", "/admin/account", "/auth/confirm", "/robots.txt", "/sitemap.xml"].includes(pathname)) return true;
   return pathname.startsWith("/_serverFn/") || pathname.startsWith("/assets/") ||
     pathname.startsWith("/@") || pathname.startsWith("/src/") || pathname.startsWith("/node_modules/");
 }

@@ -11,7 +11,7 @@ export const Route = createFileRoute("/")({
   loader: async () => {
     const management = await getManagementHomepage();
     if (management) {
-      if (management.adminAuthenticated) throw redirect({ to: "/admin/account", replace: true });
+      if (management.adminAuthenticated) throw redirect({ to: "/admin", search: {}, replace: true });
       return { management, probe: null, homepage: null };
     }
     const probe = await getMarketProbe();

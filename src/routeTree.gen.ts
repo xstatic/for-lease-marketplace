@@ -15,6 +15,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as LSlugRouteImport } from './routes/l.$slug'
@@ -51,6 +52,11 @@ const SearchRoute = SearchRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAccountRoute = AdminAccountRouteImport.update({
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
+  '/admin/': typeof AdminIndexRoute
   '/poc-check/': typeof PocCheckIndexRoute
 }
 export interface FileRoutesByTo {
@@ -117,6 +124,7 @@ export interface FileRoutesByTo {
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
+  '/admin': typeof AdminIndexRoute
   '/poc-check': typeof PocCheckIndexRoute
 }
 export interface FileRoutesById {
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/poc-check/account': typeof PocCheckAccountRoute
   '/poc-check/cache-test': typeof PocCheckCacheTestRoute
   '/poc-check/confirm': typeof PocCheckConfirmRoute
+  '/admin/': typeof AdminIndexRoute
   '/poc-check/': typeof PocCheckIndexRoute
 }
 export interface FileRouteTypes {
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
+    | '/admin/'
     | '/poc-check/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
+    | '/admin'
     | '/poc-check'
   id:
     | '__root__'
@@ -180,6 +191,7 @@ export interface FileRouteTypes {
     | '/poc-check/account'
     | '/poc-check/cache-test'
     | '/poc-check/confirm'
+    | '/admin/'
     | '/poc-check/'
   fileRoutesById: FileRoutesById
 }
@@ -196,6 +208,7 @@ export interface RootRouteChildren {
   PocCheckAccountRoute: typeof PocCheckAccountRoute
   PocCheckCacheTestRoute: typeof PocCheckCacheTestRoute
   PocCheckConfirmRoute: typeof PocCheckConfirmRoute
+  AdminIndexRoute: typeof AdminIndexRoute
   PocCheckIndexRoute: typeof PocCheckIndexRoute
 }
 
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/account': {
@@ -308,6 +328,7 @@ const rootRouteChildren: RootRouteChildren = {
   PocCheckAccountRoute: PocCheckAccountRoute,
   PocCheckCacheTestRoute: PocCheckCacheTestRoute,
   PocCheckConfirmRoute: PocCheckConfirmRoute,
+  AdminIndexRoute: AdminIndexRoute,
   PocCheckIndexRoute: PocCheckIndexRoute,
 }
 export const routeTree = rootRouteImport
