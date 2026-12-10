@@ -45,8 +45,14 @@
 - [x] Published; all six anonymous production smoke checks passed, including three sign-in pages and three www redirects
 - [x] Default development-preview hostname: deferred; no supported secure project setting is available
 
+## Master Admin Gate 2 — regional toolbar and contextual editing — authorized December 10, 2026
+- [x] Master Admin-only toolbar: FLM link, Live/Prelaunch marketplace switcher, route-aware Edit, account menu with local and network-wide sign-out
+- [x] Reusable listing editor (existing fields, data-driven sections) with dirty-state guard and atomic listing + arrangements + photos save
+- [x] View as Visitor enforces anonymous detail visibility; Prelaunch access still requires the verified tester session
+- [x] 71 automated tests and 34 permanent rollback database checks
+- [ ] Owner signed-in UAT of the toolbar, editor and View as Visitor on both regional domains
+
 ## Later gates (not authorized)
-- Gate 2: regional administrative toolbar and contextual editing
 - Gate 3: FLM dashboard, market operations, launch readiness, maintenance and email marketing
 
 ## Gate 1 production correction — authorized December 8, 2026

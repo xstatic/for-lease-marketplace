@@ -61,3 +61,4 @@ use the editor.
 - FLM password recovery reuses the regional `email_actions` flow, limited to the designated Master Admin email and recovery kind on the management host. Why: one host-bound single-use recovery path.
 - The FLM homepage uses the scoped `.theme-command` tokens in `src/styles.css` (dark charcoal + golden yellow). Why: Executive Command Center styling without affecting regional sites.
 - Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.
+- Gate 2 admin editing rules: `src/lib/AGENTS.md`.

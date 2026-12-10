@@ -1,0 +1,4 @@
+# Admin editing (Gate 2)
+- Listing edits go only through `admin_save_listing` (service_role-only, Master Admin actor, bound market, optimistic `updated_at`), called by `saveListingAdmin`. Why: listing, arrangements and media save atomically and structural fields (market, slug, owner, parent, node type) stay protected.
+- Editor fields come from `EDITOR_SECTIONS` in `src/lib/listing-editor-rules.ts`; `attributes` are merged, never replaced, and arrangement `terms` round-trip untouched. Why: the future Field & Filter Manager can supply definitions without editor rework.
+- Admin vs visitor presentation comes from `requestViewerMode` (verified cookie session + `fl_view` cookie); every public read applies `detailVisibleFor(row, mode)`. Why: View as Visitor must enforce anonymous data rules, not just hide controls.
