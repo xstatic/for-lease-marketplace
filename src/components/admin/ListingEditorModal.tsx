@@ -120,7 +120,7 @@ export function ListingEditorModal({ slug, onClose }: { slug: string; onClose: (
       <DialogContent
         onEscapeKeyDown={(e) => { if (dirty) { e.preventDefault(); setConfirmDiscard(true); } }}
         onInteractOutside={(e) => { if (dirty) { e.preventDefault(); setConfirmDiscard(true); } }}
-        className="inset-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:inset-auto sm:left-[50%] sm:top-[50%] sm:h-[90vh] sm:w-[90vw] sm:max-w-[90vw] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:border"
+        className="theme-command inset-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 text-foreground data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:inset-auto sm:left-[50%] sm:top-[50%] sm:h-[90vh] sm:w-[90vw] sm:max-w-[90vw] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:border"
       >
         <header className="border-b border-border px-4 py-3 pr-12 sm:px-6 sm:py-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -223,7 +223,7 @@ export function ListingEditorModal({ slug, onClose }: { slug: string; onClose: (
         </footer>
       </DialogContent>
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
-        <AlertDialogContent>
+        <AlertDialogContent className="theme-command text-foreground">
           <AlertDialogHeader>
             <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
             <AlertDialogDescription>Your edits to this listing have not been saved.</AlertDialogDescription>

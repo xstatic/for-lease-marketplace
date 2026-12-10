@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { adminSessionFromCookie } from "./domain-session.server";
 import { requireManagementHost, managementDirectory } from "./management.server";
 import { resolveScope, summarize, type DashListing, type DashMember, type DashInquiry } from "./dashboard-rules";
+import { geographicMarketName } from "./market-names";
 
 export async function dashboardData(request: Request, selected: string | undefined) {
   let host;
@@ -9,7 +10,7 @@ export async function dashboardData(request: Request, selected: string | undefin
   const session = await adminSessionFromCookie(request);
   if (!session || session.market.id !== host.market.id) return null;
   const directory = await managementDirectory();
-  const markets = directory.map((d) => ({ id: d.id, slug: d.slug, name: d.name, hostname: d.hostname, status: d.status }));
+  const markets = directory.map((d) => ({ id: d.id, slug: d.slug, name: geographicMarketName(d.name), hostname: d.hostname, status: d.status }));
   const ids = markets.map((m) => m.id);
   const [listings, members, inquiries, events] = await Promise.all([
     supabaseAdmin.from("listings").select("market_id, status, category, is_claimed, is_test_inventory").in("market_id", ids),

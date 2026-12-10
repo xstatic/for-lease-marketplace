@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireDomainSession } from "./domain-session.server";
+import { geographicMarketName } from "./market-names";
 
 /** Master Admin only: every market, read on the server with the privileged client. */
 export const adminListMarkets = createServerFn({ method: "GET" })
@@ -10,5 +11,5 @@ export const adminListMarkets = createServerFn({ method: "GET" })
     if (error || !isAdmin) throw new Response("Forbidden", { status: 403 });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("markets").select("slug, display_name, status").eq("kind", "regional").order("slug");
-    return (data ?? []).map((m) => ({ slug: m.slug, name: m.display_name, status: m.status }));
+    return (data ?? []).map((m) => ({ slug: m.slug, name: geographicMarketName(m.display_name), status: m.status }));
   });

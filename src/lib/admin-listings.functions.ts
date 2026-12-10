@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
 import type { Json } from "@/integrations/supabase/types";
 import { editorErrorMessage, saveListingSchema, VIEW_MODE_COOKIE } from "./listing-editor-rules";
+import { geographicMarketName } from "./market-names";
 
 /**
  * Toolbar context. Reveals nothing (no markets, no email) unless the request carries a verified
@@ -38,7 +39,7 @@ export const getRegionalAdminContext = createServerFn({ method: "GET" }).handler
     mode: viewer.mode,
     email: user.user?.email ?? "",
     currentHost: host,
-    marketName: market.displayName,
+    marketName: geographicMarketName(market.displayName),
     marketStatus: market.status,
     markets,
     managementHost: directory.managementHost,

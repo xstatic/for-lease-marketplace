@@ -55,7 +55,7 @@ export function AdminToolbar({ context, onViewAsVisitor, onEdit }: {
           <span className="min-w-0 max-w-24 truncate sm:max-w-48">{context.marketName}</span>
           <ChevronDown className="size-3 shrink-0" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-max min-w-64 max-w-[calc(100vw-1rem)]">
+        <DropdownMenuContent align="start" className="theme-command w-max min-w-64 max-w-[calc(100vw-1rem)]">
           <DropdownMenuLabel>Switch marketplace</DropdownMenuLabel>
           {context.markets.map((m) => {
             const current = m.hostname === context.currentHost;
@@ -97,7 +97,7 @@ export function AdminToolbar({ context, onViewAsVisitor, onEdit }: {
             <span className="hidden max-w-64 truncate md:inline">{context.email}</span>
             <ChevronDown className="size-3" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-max min-w-56 max-w-[calc(100vw-1rem)]">
+          <DropdownMenuContent align="end" className="theme-command w-max min-w-56 max-w-[calc(100vw-1rem)]">
             <DropdownMenuLabel className="break-all">{context.email}</DropdownMenuLabel>
             <DropdownMenuItem asChild><Link to="/account">Account</Link></DropdownMenuItem>
             <DropdownMenuSeparator />

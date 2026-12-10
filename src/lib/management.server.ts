@@ -3,6 +3,7 @@ import { adminSessionFromCookie, isMasterAdmin } from "./domain-session.server";
 import { hostnameFromUrl, lookupHost } from "./market.server";
 import { anonClient, finishSession, MANAGEMENT_ADMIN_EMAIL } from "./account.server";
 import { managementDirectoryOrder } from "./session-rules";
+import { geographicMarketName } from "./market-names";
 
 export type ManagementDirectoryItem = {
   id: string;
@@ -82,6 +83,6 @@ export async function managementAdminAccount(request: Request) {
   const directory = await managementDirectory();
   return {
     email: user.user?.email ?? "Master Admin", hostname: host.hostname,
-    markets: directory.map((m) => ({ slug: m.slug, name: m.name })),
+    markets: directory.map((m) => ({ slug: m.slug, name: geographicMarketName(m.name) })),
   };
 }

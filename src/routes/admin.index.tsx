@@ -65,7 +65,7 @@ function Dashboard() {
   return (
     <CommandShell title="Overview" markets={d.allMarkets} scope={d.scope}>
       <p className="mb-6 text-sm text-muted-foreground">Showing {scopeName}</p>
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         <Card title="Marketplace health" value={s.markets.length}>
           <ul className="grid gap-2 text-sm">
             {s.markets.map((m) => (

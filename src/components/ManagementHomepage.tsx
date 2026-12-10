@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { signInManagement, type ManagementHomepageData } from "@/lib/management.functions";
 import { requestPasswordReset } from "@/lib/account.functions";
 import { Button } from "./ui/button";
+import { MarketLogo } from "./MarketLogo";
 
 const input = "mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring";
 
@@ -85,8 +86,10 @@ export function ManagementHomepage({ data }: { data: ManagementHomepageData }) {
             {data.directory.map((market) => {
               const live = market.status === "live";
               const content = <>
-                <h3 className={`text-lg font-semibold ${live ? "text-foreground" : "text-muted-foreground"}`}>{market.name}</h3>
-                <p className="mt-2 text-sm font-medium">{market.hostname}</p>
+                <div className={live ? "text-foreground" : "text-muted-foreground grayscale"}>
+                  <MarketLogo domainLabel={market.hostname.replace(/^www\./, "")} shortName={market.name.replace(/ For Lease$/, "")} />
+                </div>
+                <p className="mt-5 text-sm font-medium">{market.hostname}</p>
                 {market.coverage.length > 0 && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{market.coverage.join(" · ")}</p>}
                 <div className="mt-5 flex items-center justify-center gap-2 border-t border-border pt-4 text-xs font-semibold">
                   <span className="text-primary">{live ? "Live marketplace" : "NEW MARKET COMING SOON!"}</span>

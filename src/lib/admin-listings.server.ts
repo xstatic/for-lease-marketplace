@@ -4,6 +4,7 @@ import { adminSessionFromCookie } from "./domain-session.server";
 import { readCookie } from "./session-rules";
 import { VIEW_MODE_COOKIE, viewerMode, type ViewerMode } from "./listing-editor-rules";
 import { parsePoint } from "./listing-rules";
+import { geographicMarketName } from "./market-names";
 
 /** Admin vs anonymous presentation for this request, from the verified cookie session only. */
 export async function requestViewerMode(request: Request): Promise<{ mode: ViewerMode; isMasterAdmin: boolean; userId: string | null }> {
@@ -23,7 +24,7 @@ export async function adminDirectory() {
   const rows = data ?? [];
   return {
     markets: rows.filter((r) => r.markets.kind === "regional")
-      .map((r) => ({ marketId: r.market_id, name: r.markets.display_name, hostname: r.hostname, status: r.markets.status }))
+      .map((r) => ({ marketId: r.market_id, name: geographicMarketName(r.markets.display_name), hostname: r.hostname, status: r.markets.status }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     managementHost: rows.find((r) => r.markets.kind === "management")?.hostname ?? null,
   };

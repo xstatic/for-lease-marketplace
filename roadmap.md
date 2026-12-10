@@ -92,3 +92,10 @@
 - [x] Overview cards from real data: marketplace status, listing inventory, members and inquiries, recent security events
 - [x] 112 automated tests and the full 37-check isolation suite passed
 - [ ] Owner UAT of the signed-in Command Center on forleasemanager.com
+
+## Gate 3A UAT corrections — authorized December 10, 2026
+- [ ] Dashboard grid: three desktop columns, two tablet columns, one mobile column
+- [ ] Geographic-only market names in administration; consumer branding unchanged
+- [ ] Dark-only administrative presentation and restored desktop sidebar collapse
+- [ ] Restored palm-tree logos and regional subtitles on public FLM tiles
+- [ ] Regression suites, production smoke checks and publish
