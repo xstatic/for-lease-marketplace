@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { deleteCookie, getRequest } from "@tanstack/react-start/server";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -7,8 +7,7 @@ import {
 } from "./account.server";
 import { ACCOUNT_TYPES } from "./market-rules";
 import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
-import { SESSION_COOKIE } from "./session-rules";
-import { setSessionCookie } from "./session-cookie.server";
+import { clearSessionCookies, storeSessionCookies } from "./session-cookie.server";
 
 const creds = z.object({ email: z.string().trim().email().max(254), password: z.string().min(8).max(128) });
 const choice = z
@@ -19,7 +18,7 @@ export const signIn = createServerFn({ method: "POST" })
   .inputValidator((d) => creds.parse(d))
   .handler(async ({ data }) => {
     const r = await signInOnMarket(getRequest().url, data.email, data.password);
-    if ("session" in r && r.session) setSessionCookie(r.session.accessToken);
+    if ("session" in r && r.session) storeSessionCookies(r.session.accessToken, r.session.refreshToken);
     return r;
   });
 
@@ -37,7 +36,7 @@ export const confirmLink = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ actionId: z.string().uuid(), newPassword: z.string().min(8).max(128).optional() }).parse(d))
   .handler(async ({ data }) => {
     const r = await consumeAction(getRequest().url, data.actionId, data.newPassword);
-    if ("session" in r && r.session) setSessionCookie(r.session.accessToken);
+    if ("session" in r && r.session) storeSessionCookies(r.session.accessToken, r.session.refreshToken);
     return r;
   });
 
@@ -54,16 +53,29 @@ export const getAccountStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth, requireDomainSession])
   .handler(({ context }) => accountStatus(getRequest().url, context.userId, sessionIdOf(bearer())));
 
-/** Keeps the HttpOnly page-gate cookie in step with the browser session after token refresh. */
-export const syncSessionCookie = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth, requireDomainSession])
-  .handler(() => {
-    setSessionCookie(bearer());
+/**
+ * Reconciles the browser's session with the HttpOnly cookie pair so neither side keeps a spent
+ * refresh token: both candidates are verified, the newest issued wins and is stored on both sides.
+ * Never renews inactivity.
+ */
+export const reconcileSession = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ refreshToken: z.string().min(1).max(4096).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const { reconcileBrowserSession } = await import("./session-reconcile.server");
+    return reconcileBrowserSession(getRequest(), bearer(), data.refreshToken ?? null);
+  });
+
+/** A person's in-app navigation: the only client signal that renews the 30-day inactivity window. */
+export const recordActivity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { requireActiveDomainSession, sessionIdFromAccessToken } = await import("./domain-session.server");
+    await requireActiveDomainSession(getRequest(), context.userId, sessionIdFromAccessToken(bearer()), { touch: true });
     return { ok: true };
   });
 
 export const clearSessionCookie = createServerFn({ method: "POST" }).handler(() => {
-  deleteCookie(SESSION_COOKIE, { path: "/" });
+  clearSessionCookies();
   return { ok: true };
 });
 
@@ -78,7 +90,7 @@ export const signOutLocal = createServerFn({ method: "POST" })
       .eq("market_id", context.domainSession.market.id)
       .is("revoked_at", null);
     if (error) throw new Error("Sign-out could not be completed");
-    deleteCookie(SESSION_COOKIE, { path: "/" });
+    clearSessionCookies();
     return { ok: true };
   });
 
@@ -98,6 +110,6 @@ export const signOutNetwork = createServerFn({ method: "POST" })
     if (error) throw new Error("Network sign-out could not be completed");
     await supabaseAdmin.from("admin_security_events").insert({ user_id: context.userId, rp_id: context.domainSession.hostname, event_type: "network_sign_out" });
     await globalAuthenticationSignOut(accessToken);
-    deleteCookie(SESSION_COOKIE, { path: "/" });
+    clearSessionCookies();
     return { ok: true };
   });

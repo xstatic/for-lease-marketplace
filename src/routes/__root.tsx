@@ -11,7 +11,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { clearSessionCookie, syncSessionCookie } from "@/lib/account.functions";
+import { recordActivity } from "@/lib/account.functions";
+import { synchronizeSession } from "@/lib/session-sync";
 
 import { Toaster } from "@/components/ui/sonner";
 import { AdminProvider, ADMIN_CONTEXT_KEY } from "@/components/admin/AdminProvider";
@@ -131,28 +132,25 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function DomainSession() {
-  const sync = useServerFn(syncSessionCookie);
-  const clear = useServerFn(clearSessionCookie);
+  const record = useServerFn(recordActivity);
   const queryClient = useQueryClient();
+  const router = useRouter();
   useEffect(() => {
-    const refreshAdmin = () => queryClient.invalidateQueries({ queryKey: ADMIN_CONTEXT_KEY });
-    const synchronize = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) { await clear(); await refreshAdmin(); return; }
-      try { await sync(); }
-      catch {
-        await supabase.auth.signOut({ scope: "local" });
-        await clear();
-      }
-      await refreshAdmin();
-    };
-    void synchronize();
+    const sync = () => synchronizeSession().then(() => queryClient.invalidateQueries({ queryKey: ADMIN_CONTEXT_KEY }));
+    void sync();
     const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") void synchronize();
-      if (event === "SIGNED_OUT") void clear().then(refreshAdmin);
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "SIGNED_OUT") void sync();
     });
-    return () => data.subscription.unsubscribe();
-  }, [sync, clear, queryClient]);
+    // Another tab rotated the shared browser session: bring this tab's cookies along.
+    const onStorage = (e: StorageEvent) => { if (e.key?.includes("auth-token")) void sync(); };
+    window.addEventListener("storage", onStorage);
+    // Only a person's in-app navigation renews inactivity; refreshes and background calls never do.
+    const unsubscribe = router.subscribe("onResolved", (e) => {
+      if (!e.pathChanged || !e.fromLocation) return;
+      void supabase.auth.getSession().then(({ data: d }) => (d.session ? record() : undefined)).catch(() => undefined);
+    });
+    return () => { data.subscription.unsubscribe(); window.removeEventListener("storage", onStorage); unsubscribe(); };
+  }, [record, queryClient, router]);
   return null;
 }
 

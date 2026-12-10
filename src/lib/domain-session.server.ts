@@ -2,7 +2,7 @@ import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hostnameFromUrl, lookupHost, type ResolvedMarket } from "./market.server";
-import { readCookie, SESSION_COOKIE, sessionIsActive } from "./session-rules";
+import { sessionIsActive } from "./session-rules";
 
 export type ActiveDomainSession = {
   userId: string;
@@ -32,7 +32,7 @@ async function activeBinding(userId: string, sessionId: string, hostname: string
   return { userId, sessionId, market, hostname };
 }
 
-async function touchBinding(session: ActiveDomainSession): Promise<void> {
+export async function touchBinding(session: ActiveDomainSession): Promise<void> {
   const { error } = await supabaseAdmin
     .from("session_markets")
     .update({ last_active_at: new Date().toISOString() })
@@ -44,15 +44,19 @@ async function touchBinding(session: ActiveDomainSession): Promise<void> {
   if (error) throw new Error("Session activity could not be recorded");
 }
 
-/** Verify and renew the bearer session against the request's own hostname. */
+/**
+ * Verify the bearer session against the request's own hostname. Only `touch: true` (a person's
+ * page view) renews rolling inactivity; background calls and token refreshes never do.
+ */
 export async function requireActiveDomainSession(
   request: Request,
   userId: string,
   sessionId: string,
+  opts: { touch?: boolean } = {},
 ): Promise<ActiveDomainSession> {
   const session = await activeBinding(userId, sessionId, hostnameFromUrl(request.url));
   if (!session) throw new Error("Unauthorized: This domain session is expired, revoked, or not bound here");
-  await touchBinding(session);
+  if (opts.touch) await touchBinding(session);
   return session;
 }
 
@@ -66,23 +70,12 @@ export async function isMasterAdmin(userId: string): Promise<boolean> {
   return Boolean(data);
 }
 
-/** Cookie-based SSR/session bootstrap. Never trusts a user id or market supplied by the browser. */
+/** Cookie-based SSR/session bootstrap with silent recovery. Never trusts a user id or market from the browser. */
 export async function adminSessionFromCookie(request: Request): Promise<ActiveDomainSession | null> {
-  const token = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
-  if (!token) return null;
-  let sessionId: string;
-  try {
-    sessionId = sessionIdFromAccessToken(token);
-  } catch {
-    return null;
-  }
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-  if (error || !data.user || !(await isMasterAdmin(data.user.id))) return null;
-  try {
-    return await requireActiveDomainSession(request, data.user.id, sessionId);
-  } catch {
-    return null;
-  }
+  const { recoverForRequest } = await import("./session-recovery.server");
+  const { session } = await recoverForRequest(request);
+  if (!session || !(await isMasterAdmin(session.userId))) return null;
+  return session;
 }
 
 export const requireMasterAdmin = createMiddleware({ type: "function" }).server(async ({ next, context }) => {

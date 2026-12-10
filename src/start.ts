@@ -41,22 +41,50 @@ const htmlPage = (status: number, title: string, body: string, extra: Record<str
   );
 
 // Domain role + market lifecycle rules, decided only from the URL's own hostname (see AGENTS.md).
+// Session cookies are verified (or silently recovered by spending the refresh token) before any
+// protected decision; only page views renew inactivity. `?fl_nav=admin` is a routing hint only.
 const marketGateMiddleware = createMiddleware().server(async ({ next, request }) => {
   const { hostnameFromUrl, lookupHost, redirectUrl } = await import("./lib/market.server");
   const { decideServing, isManagementPathAllowed, needsTesterCheck } = await import("./lib/market-rules");
+  const nav = await import("./lib/session-recovery-rules");
   const url = new URL(request.url);
-  const { role, redirectToHost, market } = await lookupHost(hostnameFromUrl(request.url));
+  const hostname = hostnameFromUrl(request.url);
+  const { role, redirectToHost, market } = await lookupHost(hostname);
   if (role === null) return next(); // unknown host: routes answer 404
   if (market?.kind === "management" && role === "primary" && !isManagementPathAllowed(url.pathname)) {
     return htmlPage(404, "Not found", "This page doesn't exist.");
   }
   const status = market?.status ?? null;
+  const cookieHeader = request.headers.get("cookie");
+  const isDoc = nav.isDocumentRequest(request.headers, url.pathname);
+  const adminNav = market?.kind === "regional" && nav.hasAdminNavIntent(url);
+  const hasCookies = /(?:^|;\s*)fl_(?:at|rt)=/.test(cookieHeader ?? "");
+  const needTester = Boolean(market && needsTesterCheck(status, url.pathname));
   let isTester = false;
-  if (market && needsTesterCheck(status, url.pathname)) {
-    const { isVerifiedTester } = await import("./lib/tester-gate.server");
-    isTester = await isVerifiedTester(request.headers.get("cookie"), market.id, request.url);
+  let authorized = false;
+  let setCookies: string[] = [];
+  if (market && role === "primary" && (needTester || adminNav || (isDoc && hasCookies))) {
+    const { verifyOrRecoverSession, liveRecoveryDeps, recoveryCookies } = await import("./lib/session-recovery.server");
+    const r = await verifyOrRecoverSession({ cookieHeader, hostname, touch: isDoc }, await liveRecoveryDeps());
+    setCookies = recoveryCookies(r);
+    if (r.session) {
+      if (status === "prelaunch" && market.kind === "regional") {
+        const { hasTesterRole } = await import("./lib/tester-gate.server");
+        isTester = await hasTesterRole(r.session.userId);
+        authorized = isTester;
+      } else {
+        authorized = true;
+      }
+    }
   }
+  const withCookies = (res: Response) => {
+    for (const c of setCookies) res.headers.append("Set-Cookie", c);
+    return res;
+  };
   const decision = decideServing({ role, status, pathname: url.pathname, isTester });
+  const outcome = nav.adminNavigationOutcome({ adminNav, gate: decision.kind, authorized, pathname: url.pathname });
+  if (outcome === "clean") return withCookies(new Response(null, { status: 302, headers: { Location: nav.withoutAdminNav(url) } }));
+  if (outcome === "sign_in") return withCookies(new Response(null, { status: 302, headers: { Location: nav.signInLocation(url) } }));
   switch (decision.kind) {
     case "redirect":
       return redirectToHost
@@ -65,11 +93,14 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
     case "not_found":
       return htmlPage(404, "Not found", "This page doesn't exist.");
     case "not_available":
-      return htmlPage(404, "Not available", "This site isn't available yet.");
+      return withCookies(htmlPage(404, "Not available", "This site isn't available yet."));
     case "suspended":
       return htmlPage(503, "Temporarily unavailable", "This site is temporarily unavailable. Please check back later.", { "Retry-After": "3600" });
-    default:
-      return next();
+    default: {
+      const result = await next();
+      if (setCookies.length) withCookies(result instanceof Response ? result : result.response);
+      return result;
+    }
   }
 });
 

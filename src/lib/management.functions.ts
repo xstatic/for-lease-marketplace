@@ -15,8 +15,8 @@ export const signInManagement = createServerFn({ method: "POST" })
     const { signInManagement } = await import("./management.server");
     const result = await signInManagement(getRequest().url, data.email, data.password);
     if ("session" in result && result.session) {
-      const { setSessionCookie } = await import("./session-cookie.server");
-      setSessionCookie(result.session.accessToken);
+      const { storeSessionCookies } = await import("./session-cookie.server");
+      storeSessionCookies(result.session.accessToken, result.session.refreshToken);
     }
     return result;
   });

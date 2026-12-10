@@ -16,7 +16,7 @@ export async function servableMarket(request: Request): Promise<{ market: Resolv
   if (market.status === "live") return { market, hostname };
   if (market.status !== "prelaunch") return null;
   const { isVerifiedTester } = await import("./tester-gate.server");
-  return (await isVerifiedTester(request.headers.get("cookie"), market.id, request.url)) ? { market, hostname } : null;
+  return (await isVerifiedTester(request, market.id)) ? { market, hostname } : null;
 }
 
 export async function marketChrome(market: ResolvedMarket, hostname: string): Promise<MarketChrome> {

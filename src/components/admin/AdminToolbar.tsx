@@ -5,6 +5,7 @@ import { Check, ChevronDown, Eye, LayoutGrid, Pencil, UserRound } from "lucide-r
 import { supabase } from "@/integrations/supabase/client";
 import { clearSessionCookie, signOutLocal, signOutNetwork } from "@/lib/account.functions";
 import { notify } from "@/lib/notify";
+import { adminNavHref } from "@/lib/session-recovery-rules";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
@@ -58,25 +59,18 @@ export function AdminToolbar({ context, onViewAsVisitor, onEdit }: {
           {context.markets.map((m) => {
             const current = m.hostname === context.currentHost;
             return (
-              <div key={m.hostname} className="flex items-center gap-1">
-                <DropdownMenuItem asChild className="min-w-0 flex-1">
-                  <a href={`https://${m.hostname}/`} className="flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 whitespace-nowrap">
-                      {current ? <Check className="size-3.5 shrink-0" /> : <span className="size-3.5 shrink-0" />}
-                      {m.name}
-                    </span>
-                    {m.status !== "live" && <span className="text-[10px] uppercase text-muted-foreground">{m.status}</span>}
-                  </a>
-                </DropdownMenuItem>
-                {!current && (
-                  <DropdownMenuItem asChild className="shrink-0 text-xs font-semibold text-primary">
-                    <a href={`https://${m.hostname}/account`} aria-label={`Sign in to ${m.name}`}>Sign in</a>
-                  </DropdownMenuItem>
-                )}
-              </div>
+              <DropdownMenuItem key={m.hostname} asChild>
+                {/* The destination opens, silently recovers its own session, or shows its own sign-in. */}
+                <a href={current ? "/" : adminNavHref(m.hostname)} aria-current={current ? "page" : undefined} className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    {current ? <Check className="size-3.5 shrink-0" /> : <span className="size-3.5 shrink-0" />}
+                    {m.name}
+                  </span>
+                  {m.status !== "live" && <span className="text-[10px] uppercase text-muted-foreground">{m.status}</span>}
+                </a>
+              </DropdownMenuItem>
             );
           })}
-          <p className="px-2 pb-1.5 pt-1 text-[11px] text-muted-foreground">Each marketplace needs its own sign-in.</p>
         </DropdownMenuContent>
       </DropdownMenu>
       {slug && (

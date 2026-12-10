@@ -5,10 +5,14 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   clearSessionCookie, getAccountStatus, joinMarket, requestPasswordReset, signIn, signOutLocal, signOutNetwork, signUp,
 } from "@/lib/account.functions";
+import { safeReturnTo } from "@/lib/session-recovery-rules";
+import { synchronizeSession } from "@/lib/session-sync";
+import { z } from "zod";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/market-rules";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
+  validateSearch: z.object({ return_to: z.string().optional() }),
   head: () => ({ meta: [{ title: "Regional Marketplace Account" }, { name: "description", content: "Sign in or create a free regional rental marketplace account." }, { property: "og:title", content: "Regional Marketplace Account" }, { property: "og:description", content: "Sign in or create a free regional rental marketplace account." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: AccountPage,
 });
@@ -47,19 +51,29 @@ function AccountPage() {
   const [type, setType] = useState<AccountType>("renter"), [licensed, setLicensed] = useState(false);
   const [msg, setMsg] = useState(""), [status, setStatus] = useState<Status | null>(null), [busy, setBusy] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  const { return_to } = Route.useSearch();
+  // Continue to the validated same-site destination once this domain's session is in step.
+  const continueToReturn = useCallback(async () => {
+    if (return_to === undefined) return false;
+    await synchronizeSession();
+    window.location.assign(safeReturnTo(return_to));
+    return true;
+  }, [return_to]);
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     if (!data.session) { setStatus(null); return; }
     try {
-      setStatus(await loadStatus());
+      const st = await loadStatus();
+      if (await continueToReturn()) return;
+      setStatus(st);
     } catch {
       await supabase.auth.signOut({ scope: "local" });
       await clearCookie();
       setStatus(null);
       setMsg("Your domain session is no longer active. Please sign in again.");
     }
-  }, [loadStatus, clearCookie]);
+  }, [loadStatus, clearCookie, continueToReturn]);
 
   useEffect(() => {
     void refresh().finally(() => setInitializing(false));

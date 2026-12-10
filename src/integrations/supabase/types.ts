@@ -818,6 +818,31 @@ export type Database = {
           },
         ]
       }
+      session_refresh_flights: {
+        Row: {
+          created_at: string
+          rt_hash: string
+          session_id: string | null
+          state: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          rt_hash: string
+          session_id?: string | null
+          state?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          rt_hash?: string
+          session_id?: string | null
+          state?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       test_points: {
         Row: {
           created_at: string
