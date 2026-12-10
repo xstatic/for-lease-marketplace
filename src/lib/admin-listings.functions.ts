@@ -3,6 +3,7 @@ import { getRequest, setCookie, deleteCookie } from "@tanstack/react-start/serve
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
+import type { Json } from "@/integrations/supabase/types";
 import { editorErrorMessage, saveListingSchema, VIEW_MODE_COOKIE } from "./listing-editor-rules";
 
 /**
@@ -15,20 +16,19 @@ export const getRegionalAdminContext = createServerFn({ method: "GET" }).handler
   const { resolveMarketByHostname, hostnameFromUrl } = await import("./market.server");
   const host = hostnameFromUrl(request.url);
   const market = await resolveMarketByHostname(host);
-  if (!market || market.kind !== "regional") return { isMasterAdmin: false as const };
+  if (!market || market.kind !== "regional") return { admin: null };
   const viewer = await requestViewerMode(request);
-  if (!viewer.isMasterAdmin || !viewer.userId) return { isMasterAdmin: false as const };
+  if (!viewer.isMasterAdmin || !viewer.userId) return { admin: null };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const [{ data: user }, directory] = await Promise.all([supabaseAdmin.auth.admin.getUserById(viewer.userId), adminDirectory()]);
-  return {
-    isMasterAdmin: true as const,
+  return { admin: {
     mode: viewer.mode,
     email: user.user?.email ?? "",
     currentHost: host,
     marketName: market.displayName,
     marketStatus: market.status,
     ...directory,
-  };
+  } };
 });
 
 /** View as Visitor toggle: a host-only cookie read by server reads; the sign-in session is untouched. */
@@ -62,9 +62,9 @@ export const saveListingAdmin = createServerFn({ method: "POST" })
       _market: context.domainSession.market.id,
       _listing: data.listingId,
       _expected_updated_at: data.expectedUpdatedAt,
-      _listing_data: data.listing,
-      _arrangements: data.arrangements,
-      _media: data.media,
+      _listing_data: data.listing as unknown as Json,
+      _arrangements: data.arrangements as unknown as Json,
+      _media: data.media as unknown as Json,
     });
     if (error) {
       console.error("saveListingAdmin failed", error.code, error.message);

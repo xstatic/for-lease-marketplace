@@ -23,7 +23,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: ADMIN_CONTEXT_KEY, queryFn: () => load(), staleTime: 60_000, retry: false });
   const [editing, setEditing] = useState<string | null>(null);
-  const admin = data?.isMasterAdmin ? data : null;
+  const admin = data?.admin ?? null;
   const isAdminMode = admin?.mode === "admin";
 
   const switchMode = useCallback(async (mode: "admin" | "visitor") => {

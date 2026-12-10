@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Json } from "@/integrations/supabase/types";
 import { adminSessionFromCookie } from "./domain-session.server";
 import { readCookie } from "./session-rules";
 import { VIEW_MODE_COOKIE, viewerMode, type ViewerMode } from "./listing-editor-rules";
@@ -72,7 +73,7 @@ export async function listingForEdit(marketId: string, slug: string) {
       ...a,
       price_amount: Number(a.price_amount),
       security_deposit: num(a.security_deposit),
-      terms: a.terms && typeof a.terms === "object" && !Array.isArray(a.terms) ? (a.terms as Record<string, unknown>) : {},
+      terms: a.terms && typeof a.terms === "object" && !Array.isArray(a.terms) ? (a.terms as Record<string, Json>) : ({} as Record<string, Json>),
     })),
     media: [...data.listing_media].sort((a, b) => Number(b.is_cover) - Number(a.is_cover) || a.sort_order - b.sort_order)
       .map(({ sort_order: _s, ...m }) => m),
