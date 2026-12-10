@@ -94,8 +94,9 @@
 - [ ] Owner UAT of the signed-in Command Center on forleasemanager.com
 
 ## Gate 3A UAT corrections — authorized December 10, 2026
-- [ ] Dashboard grid: three desktop columns, two tablet columns, one mobile column
-- [ ] Geographic-only market names in administration; consumer branding unchanged
-- [ ] Dark-only administrative presentation and restored desktop sidebar collapse
-- [ ] Restored palm-tree logos and regional subtitles on public FLM tiles
-- [ ] Regression suites, production smoke checks and publish
+- [x] Dashboard grid: three desktop columns, two tablet columns, one mobile column
+- [x] Geographic-only market names in administration; consumer branding unchanged
+- [x] Dark-only administrative presentation and restored desktop sidebar collapse
+- [x] Restored palm-tree logos and regional subtitles on public FLM tiles
+- [x] 115 automated tests and the complete 37-check rollback database suite passed
+- [ ] Production smoke checks and publish
