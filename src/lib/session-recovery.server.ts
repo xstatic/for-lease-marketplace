@@ -27,7 +27,7 @@ export type RecoveryDeps = {
   refresh(refreshToken: string): Promise<(TokenPair & { userId: string }) | null>;
   marketForHost(hostname: string): Promise<ResolvedMarket | null>;
   bindingRow(userId: string, sessionId: string): Promise<{ marketId: string; lastActiveAt: string; revokedAt: string | null } | null>;
-  touch(session: RecoveredSession): Promise<void>;
+  touch(session: RecoveredSession, clientId?: string | null): Promise<void>;
   /** Single-flight store keyed by a one-way hash of the refresh token being spent. */
   claimFlight(hash: string): Promise<boolean>;
   finishFlight(hash: string, result: { userId: string; sessionId: string } | null): Promise<void>;
@@ -57,13 +57,13 @@ async function boundHere(deps: RecoveryDeps, userId: string, sessionId: string, 
  * (a person's page view) renews the rolling 30-day inactivity window.
  */
 export async function verifyOrRecoverSession(
-  input: { cookieHeader: string | null; hostname: string; touch: boolean },
+  input: { cookieHeader: string | null; hostname: string; touch: boolean; clientId?: string | null },
   deps: RecoveryDeps,
 ): Promise<RecoveryResult> {
   const at = readCookie(input.cookieHeader, SESSION_COOKIE);
   const rt = readCookie(input.cookieHeader, REFRESH_COOKIE);
   const done = async (r: RecoveryResult) => {
-    if (r.session && input.touch) await deps.touch(r.session);
+    if (r.session && input.touch) await deps.touch(r.session, input.clientId ?? null);
     return r;
   };
 
@@ -154,9 +154,10 @@ export async function liveRecoveryDeps(): Promise<RecoveryDeps> {
       if (error || !data) return null;
       return { marketId: data.market_id, lastActiveAt: data.last_active_at, revokedAt: data.revoked_at };
     },
-    async touch(s) {
+    async touch(s, clientId) {
+      // client_instance_id is informational (switcher badges); it never authorizes anything.
       const { error } = await supabaseAdmin.from("session_markets")
-        .update({ last_active_at: new Date().toISOString() })
+        .update({ last_active_at: new Date().toISOString(), ...(clientId ? { client_instance_id: clientId } : {}) })
         .eq("session_id", s.sessionId).eq("user_id", s.userId).eq("market_id", s.market.id)
         .is("revoked_at", null).gt("last_active_at", new Date(Date.now() - SESSION_INACTIVITY_MS).toISOString());
       if (error) throw new Error("Session activity could not be recorded");

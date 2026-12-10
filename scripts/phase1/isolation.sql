@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 36 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 37 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -328,5 +328,15 @@ BEGIN
   BEGIN INSERT INTO public.session_refresh_flights (rt_hash) VALUES ('iso-test-hash'); RAISE EXCEPTION 'FAIL 36: duplicate refresh claim accepted';
   EXCEPTION WHEN unique_violation THEN NULL; END;
 
-  RAISE EXCEPTION 'ALL 36 CHECKS PASSED (rolled back, no data kept)';
+  -- 37. the informational browser id cannot be written by browsers and grants no database access
+  IF has_column_privilege('authenticated', 'public.session_markets', 'client_instance_id', 'UPDATE')
+     OR has_column_privilege('anon', 'public.session_markets', 'client_instance_id', 'UPDATE')
+     THEN RAISE EXCEPTION 'FAIL 37a: browsers can write client_instance_id'; END IF;
+  UPDATE public.session_markets SET client_instance_id = gen_random_uuid() WHERE session_id = s1m;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub',u1,'role','authenticated','session_id',s1m)::text, true);
+  SET LOCAL ROLE authenticated;
+  IF public.current_market_id() IS NOT NULL THEN RAISE EXCEPTION 'FAIL 37b: browser id revived a revoked session'; END IF;
+  RESET ROLE;
+
+  RAISE EXCEPTION 'ALL 37 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;

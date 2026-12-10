@@ -38,11 +38,23 @@ export async function hasActiveMembership(userId: string, marketId: string) {
   return !!data || (await isMasterAdmin(userId));
 }
 
+/** Informational browser id from this request's cookie (switcher badges only; never authorization). */
+async function requestClientId(): Promise<string | null> {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { readCookie } = await import("./session-rules");
+    const { CLIENT_ID_COOKIE, validClientId } = await import("./session-recovery-rules");
+    return validClientId(readCookie(getRequest().headers.get("cookie"), CLIENT_ID_COOKIE));
+  } catch {
+    return null;
+  }
+}
+
 /** Bind a new session to exactly one market (insert-once). */
 async function bindSession(accessToken: string, userId: string, marketId: string) {
   const { error } = await supabaseAdmin
     .from("session_markets")
-    .insert({ session_id: sessionIdOf(accessToken), user_id: userId, market_id: marketId });
+    .insert({ session_id: sessionIdOf(accessToken), user_id: userId, market_id: marketId, client_instance_id: await requestClientId() });
   if (error) throw new Error(`Session binding failed: ${error.message}`);
 }
 

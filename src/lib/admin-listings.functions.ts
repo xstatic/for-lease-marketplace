@@ -20,14 +20,29 @@ export const getRegionalAdminContext = createServerFn({ method: "GET" }).handler
   const viewer = await requestViewerMode(request);
   if (!viewer.isMasterAdmin || !viewer.userId) return { admin: null };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [{ data: user }, directory] = await Promise.all([supabaseAdmin.auth.admin.getUserById(viewer.userId), adminDirectory()]);
+  const { readCookie, SESSION_INACTIVITY_MS } = await import("./session-rules");
+  const { CLIENT_ID_COOKIE, validClientId, switcherBadge } = await import("./session-recovery-rules");
+  const clientId = validClientId(readCookie(request.headers.get("cookie"), CLIENT_ID_COOKIE));
+  const [{ data: user }, directory, bindings] = await Promise.all([
+    supabaseAdmin.auth.admin.getUserById(viewer.userId),
+    adminDirectory(),
+    clientId
+      ? supabaseAdmin.from("session_markets").select("market_id").eq("user_id", viewer.userId).eq("client_instance_id", clientId)
+          .is("revoked_at", null).gt("last_active_at", new Date(Date.now() - SESSION_INACTIVITY_MS).toISOString())
+      : Promise.resolve({ data: [] as { market_id: string }[] }),
+  ]);
+  // Badges are informational: the destination still verifies or recovers its own session.
+  const active = new Set((bindings.data ?? []).map((b) => b.market_id));
+  const markets = directory.markets.map(({ marketId, ...m }) => ({ ...m, badge: switcherBadge(marketId, active) }));
   return { admin: {
     mode: viewer.mode,
     email: user.user?.email ?? "",
     currentHost: host,
     marketName: market.displayName,
     marketStatus: market.status,
-    ...directory,
+    markets,
+    managementHost: directory.managementHost,
+    clientId,
   } };
 });
 

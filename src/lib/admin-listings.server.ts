@@ -16,14 +16,14 @@ export async function requestViewerMode(request: Request): Promise<{ mode: Viewe
 export async function adminDirectory() {
   const { data, error } = await supabaseAdmin
     .from("market_domains")
-    .select("hostname, markets!inner(display_name, status, kind)")
+    .select("hostname, market_id, markets!inner(display_name, status, kind)")
     .eq("role", "primary")
     .in("markets.status", ["live", "prelaunch"]);
   if (error) throw new Error("Market directory unavailable");
   const rows = data ?? [];
   return {
     markets: rows.filter((r) => r.markets.kind === "regional")
-      .map((r) => ({ name: r.markets.display_name, hostname: r.hostname, status: r.markets.status }))
+      .map((r) => ({ marketId: r.market_id, name: r.markets.display_name, hostname: r.hostname, status: r.markets.status }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     managementHost: rows.find((r) => r.markets.kind === "management")?.hostname ?? null,
   };

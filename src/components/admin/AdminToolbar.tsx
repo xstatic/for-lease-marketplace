@@ -14,8 +14,9 @@ export type ToolbarContext = {
   email: string;
   currentHost: string;
   marketName: string;
-  markets: { name: string; hostname: string; status: string }[];
+  markets: { name: string; hostname: string; status: string; badge: "switch" | "sign_in" }[];
   managementHost: string | null;
+  clientId: string | null;
 };
 
 /** WordPress-inspired slim bar for verified Master Admins on regional sites. */
@@ -61,9 +62,17 @@ export function AdminToolbar({ context, onViewAsVisitor, onEdit }: {
             return (
               <DropdownMenuItem key={m.hostname} asChild>
                 {/* The destination opens, silently recovers its own session, or shows its own sign-in. */}
-                <a href={current ? "/" : adminNavHref(m.hostname)} aria-current={current ? "page" : undefined} className="flex items-center justify-between gap-3">
+                <a href={current ? "/" : adminNavHref(m.hostname, context.clientId)} aria-current={current ? "page" : undefined} className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 whitespace-nowrap">
-                    {current ? <Check className="size-3.5 shrink-0" /> : <span className="size-3.5 shrink-0" />}
+                    <span className="inline-flex w-16 shrink-0 justify-center">
+                      {current ? (
+                        <Check className="size-3.5" aria-label="Current marketplace" />
+                      ) : m.badge === "switch" ? (
+                        <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">SWITCH</span>
+                      ) : (
+                        <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">SIGN IN</span>
+                      )}
+                    </span>
                     {m.name}
                   </span>
                   {m.status !== "live" && <span className="text-[10px] uppercase text-muted-foreground">{m.status}</span>}

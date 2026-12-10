@@ -784,6 +784,7 @@ export type Database = {
       }
       session_markets: {
         Row: {
+          client_instance_id: string | null
           created_at: string
           last_active_at: string
           market_id: string
@@ -793,6 +794,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          client_instance_id?: string | null
           created_at?: string
           last_active_at?: string
           market_id: string
@@ -801,6 +803,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          client_instance_id?: string | null
           created_at?: string
           last_active_at?: string
           market_id?: string

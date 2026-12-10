@@ -6,6 +6,21 @@ export const REFRESH_COOKIE = "fl_rt";
 /** Non-sensitive admin navigation intent (`?fl_nav=admin`). Never confers access. */
 export const ADMIN_NAV_PARAM = "fl_nav";
 export const ADMIN_NAV_VALUE = "admin";
+/** Informational browser identifier (cookie + one-hop switcher param). Never confers access. */
+export const CLIENT_ID_COOKIE = "fl_cid";
+export const CLIENT_ID_PARAM = "fl_cid";
+export const CLIENT_ID_MAX_AGE = 400 * 24 * 60 * 60;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const validClientId = (v: unknown): string | null =>
+  typeof v === "string" && UUID_RE.test(v.toLowerCase()) ? v.toLowerCase() : null;
+/** Adopt a switcher-carried id first, else keep the cookie, else mint one. */
+export function resolveClientId(param: string | null, cookie: string | null, mint: () => string): string {
+  return validClientId(param) ?? validClientId(cookie) ?? mint();
+}
+/** Badge per destination: SWITCH only when this browser holds a live binding there. */
+export function switcherBadge(hostMarketId: string, activeMarketIds: ReadonlySet<string>): "switch" | "sign_in" {
+  return activeMarketIds.has(hostMarketId) ? "switch" : "sign_in";
+}
 /** A concurrent request may reuse a peer's verified refresh of the same token only this long. */
 export const PEER_REFRESH_WINDOW_MS = 60_000;
 const EXPIRY_SKEW_S = 30;
@@ -53,6 +68,7 @@ export function safeReturnTo(raw: unknown): string {
     const u = new URL(raw, base);
     if (u.origin !== base) return "/";
     u.searchParams.delete(ADMIN_NAV_PARAM);
+    u.searchParams.delete(CLIENT_ID_PARAM);
     const path = `${u.pathname}${u.search}${u.hash}`;
     return path === "/account" || path.startsWith("/account?") || path.startsWith("/account/") ? "/" : path;
   } catch {
@@ -66,10 +82,15 @@ export const hasAdminNavIntent = (url: URL) => url.searchParams.get(ADMIN_NAV_PA
 export function withoutAdminNav(url: URL): string {
   const u = new URL(url.href);
   u.searchParams.delete(ADMIN_NAV_PARAM);
+  u.searchParams.delete(CLIENT_ID_PARAM);
   return `${u.pathname}${u.search}`;
 }
 
-export const adminNavHref = (hostname: string) => `https://${hostname}/?${ADMIN_NAV_PARAM}=${ADMIN_NAV_VALUE}`;
+export const adminNavHref = (hostname: string, clientId?: string | null) => {
+  const cid = validClientId(clientId);
+  return `https://${hostname}/?${ADMIN_NAV_PARAM}=${ADMIN_NAV_VALUE}${cid ? `&${CLIENT_ID_PARAM}=${cid}` : ""}`;
+};
+export const hasClientIdParam = (url: URL) => url.searchParams.has(CLIENT_ID_PARAM);
 
 export const signInLocation = (url: URL) => `/account?return_to=${encodeURIComponent(safeReturnTo(withoutAdminNav(url)))}`;
 

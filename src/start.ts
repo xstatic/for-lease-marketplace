@@ -34,6 +34,12 @@ const pocHeadersMiddleware = createMiddleware().server(async ({ next, request })
   return result;
 });
 
+const readCookieValue = (header: string | null, name: string): string | null => {
+  const m = (header ?? "").match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
+  if (!m?.[1]) return null;
+  try { return decodeURIComponent(m[1]); } catch { return null; }
+};
+
 const htmlPage = (status: number, title: string, body: string, extra: Record<string, string> = {}) =>
   new Response(
     `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${title}</h1><p>${body}</p></body></html>`,
@@ -63,9 +69,14 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
   let isTester = false;
   let authorized = false;
   let setCookies: string[] = [];
+  // Informational browser id for switcher badges only; adopted from `?fl_cid=` then stripped.
+  const regional = market?.kind === "regional" && role === "primary";
+  const cidCookie = nav.validClientId(readCookieValue(cookieHeader, nav.CLIENT_ID_COOKIE));
+  const clientId = regional ? nav.resolveClientId(url.searchParams.get(nav.CLIENT_ID_PARAM), cidCookie, () => crypto.randomUUID()) : null;
+  const cidCookieOut = clientId && clientId !== cidCookie ? [nav.serializeCookie(nav.CLIENT_ID_COOKIE, clientId, nav.CLIENT_ID_MAX_AGE)] : [];
   if (market && role === "primary" && (needTester || adminNav || (isDoc && hasCookies))) {
     const { verifyOrRecoverSession, liveRecoveryDeps, recoveryCookies } = await import("./lib/session-recovery.server");
-    const r = await verifyOrRecoverSession({ cookieHeader, hostname, touch: isDoc }, await liveRecoveryDeps());
+    const r = await verifyOrRecoverSession({ cookieHeader, hostname, touch: isDoc, clientId }, await liveRecoveryDeps());
     setCookies = recoveryCookies(r);
     if (r.session) {
       if (status === "prelaunch" && market.kind === "regional") {
@@ -77,6 +88,7 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
       }
     }
   }
+  setCookies = [...setCookies, ...cidCookieOut];
   const withCookies = (res: Response) => {
     for (const c of setCookies) res.headers.append("Set-Cookie", c);
     return res;
@@ -85,6 +97,9 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
   const outcome = nav.adminNavigationOutcome({ adminNav, gate: decision.kind, authorized, pathname: url.pathname });
   if (outcome === "clean") return withCookies(new Response(null, { status: 302, headers: { Location: nav.withoutAdminNav(url) } }));
   if (outcome === "sign_in") return withCookies(new Response(null, { status: 302, headers: { Location: nav.signInLocation(url) } }));
+  if (regional && decision.kind === "serve" && nav.hasClientIdParam(url)) {
+    return withCookies(new Response(null, { status: 302, headers: { Location: nav.withoutAdminNav(url) } }));
+  }
   switch (decision.kind) {
     case "redirect":
       return redirectToHost
