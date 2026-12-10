@@ -85,3 +85,10 @@
 
 ## Switcher authentication badges (done)
 - Green SWITCH / red SIGN IN badges per browser; checkmark for current marketplace; browser id stripped from URL.
+
+## Gate 3A — FLM Command Center shell (authorized December 10, 2026)
+- [x] Fixed responsive Executive Command Center layout, collapsible mobile sidebar showing only available modules
+- [x] All Marketplaces / single-market context selector kept in the URL across Overview and Security
+- [x] Overview cards from real data: marketplace status, listing inventory, members and inquiries, recent security events
+- [x] 112 automated tests and the full 37-check isolation suite passed
+- [ ] Owner UAT of the signed-in Command Center on forleasemanager.com

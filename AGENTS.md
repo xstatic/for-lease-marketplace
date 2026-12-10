@@ -62,3 +62,4 @@ use the editor.
 - The FLM homepage uses the scoped `.theme-command` tokens in `src/styles.css` (dark charcoal + golden yellow). Why: Executive Command Center styling without affecting regional sites.
 - Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.
 - Gate 2 admin editing rules: `src/lib/AGENTS.md`.
+- FLM Command Center (`/admin`, `/admin/account`) uses `CommandShell`; sidebar items come from `NAV_ITEMS` in `src/lib/dashboard-rules.ts` and list only built modules; market context is the `market` search param, unknown values mean All Marketplaces. Why: owner rule, no placeholder modules or dashboard customization.
