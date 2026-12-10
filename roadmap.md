@@ -68,3 +68,9 @@
 - Authorized real imagery and geographic boundaries before launch; current inventory/images and boundaries are test-only
 - SSO remains deferred to Future Roadmap under PRD v1.4; independent domain sessions are the MVP architecture
 - Signed-in regional correction UAT is blocked for automation by missing session_id in test-tool sessions; owner verification required
+
+## Gate 2 corrections — authorized December 10, 2026
+- [x] Toolbar sign-in path, hint removed, wider dropdowns, no-wrap Edit Listing, mobile fit
+- [x] Editor single section, Previous/Next, heavier headings, readable values, full-screen mobile
+- [x] Mobile listing action row; horizontal overflow fixed
+- Deferred: parent reassignment & structural conversion → FLM Listings Manager; photo uploads, geocoding, conditional fields, account saved-listing sync → respective phases
