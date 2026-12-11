@@ -120,6 +120,13 @@
       "when": 1797004487223,
       "tag": "0016_gate3b_market_manager_geography",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797006526949,
+      "tag": "0017_market_service_area_multipolygon",
+      "breakpoints": true
     }
   ]
 }

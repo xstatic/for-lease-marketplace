@@ -351,8 +351,8 @@ BEGIN
     RAISE EXCEPTION 'FAIL 38b: cross-market parent accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
   PERFORM public.admin_generate_market_boundary(dab);
-  IF NOT (SELECT extensions.ST_Covers(boundary, 'SRID=4326;POINT(-81.02 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
-     OR (SELECT extensions.ST_Covers(boundary, 'SRID=4326;POINT(-81.2 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
+  IF NOT (SELECT extensions.ST_Covers(service_area, 'SRID=4326;POINT(-81.02 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
+     OR (SELECT extensions.ST_Covers(service_area, 'SRID=4326;POINT(-81.2 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
      THEN RAISE EXCEPTION 'FAIL 38c: generated boundary wrong'; END IF;
   BEGIN PERFORM public.admin_set_market_boundary(dab, '{"type":"Point","coordinates":[0,0]}'::jsonb); RAISE EXCEPTION 'FAIL 38d: point boundary accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;

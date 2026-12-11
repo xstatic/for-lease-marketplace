@@ -790,6 +790,7 @@ export type Database = {
           primary_location_place_id: string | null
           seo_description: string | null
           seo_title: string | null
+          service_area: unknown
           slug: string
           status: Database["public"]["Enums"]["market_status"]
         }
@@ -811,6 +812,7 @@ export type Database = {
           primary_location_place_id?: string | null
           seo_description?: string | null
           seo_title?: string | null
+          service_area?: unknown
           slug: string
           status?: Database["public"]["Enums"]["market_status"]
         }
@@ -831,6 +833,7 @@ export type Database = {
           primary_location_place_id?: string | null
           seo_description?: string | null
           seo_title?: string | null
+          service_area?: unknown
           slug?: string
           status?: Database["public"]["Enums"]["market_status"]
         }
