@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 37 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 38 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -338,5 +338,24 @@ BEGIN
   IF public.current_market_id() IS NOT NULL THEN RAISE EXCEPTION 'FAIL 37b: browser id revived a revoked session'; END IF;
   RESET ROLE;
 
-  RAISE EXCEPTION 'ALL 37 CHECKS PASSED (rolled back, no data kept)';
+  -- 38. Gate 3B geography helpers are server-only; parent links stay in-market; boundary generation and GeoJSON fallback work
+  IF has_function_privilege('authenticated', 'public.admin_generate_market_boundary(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.admin_set_market_boundary(uuid,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.admin_upsert_market_location(uuid,text,text,text,uuid,text,double precision,double precision,jsonb,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.admin_market_geography(uuid)', 'EXECUTE')
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.market_locations'::regclass)
+     THEN RAISE EXCEPTION 'FAIL 38a: geography helpers reachable from browsers'; END IF;
+  lid := public.admin_upsert_market_location(dab, 'community', 'Iso Town', 'iso-town', NULL, NULL, -81.02, 29.21,
+    '{"type":"Polygon","coordinates":[[[-81.1,29.1],[-80.9,29.1],[-80.9,29.3],[-81.1,29.3],[-81.1,29.1]]]}'::jsonb, 'manual');
+  BEGIN PERFORM public.admin_upsert_market_location(mia, 'neighborhood', 'Iso Hood', 'iso-hood', lid, NULL, NULL, NULL, NULL, 'manual');
+    RAISE EXCEPTION 'FAIL 38b: cross-market parent accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM public.admin_generate_market_boundary(dab);
+  IF NOT (SELECT extensions.ST_Covers(boundary, 'SRID=4326;POINT(-81.02 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
+     OR (SELECT extensions.ST_Covers(boundary, 'SRID=4326;POINT(-81.2 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
+     THEN RAISE EXCEPTION 'FAIL 38c: generated boundary wrong'; END IF;
+  BEGIN PERFORM public.admin_set_market_boundary(dab, '{"type":"Point","coordinates":[0,0]}'::jsonb); RAISE EXCEPTION 'FAIL 38d: point boundary accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  RAISE EXCEPTION 'ALL 38 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;
