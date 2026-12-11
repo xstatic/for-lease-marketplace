@@ -45,7 +45,7 @@ BEGIN
   -- (locked = no rows visible/affected, or no privilege at all)
   BEGIN IF (SELECT count(*) FROM public.markets) > 0 THEN RAISE EXCEPTION 'FAIL 7a: markets readable'; END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  BEGIN IF (SELECT count(*) FROM public.market_local_areas) > 0 OR (SELECT count(*) FROM public.market_domains) > 0 THEN RAISE EXCEPTION 'FAIL 7b: market config readable'; END IF;
+  BEGIN IF (SELECT count(*) FROM public.market_local_areas) > 0 OR (SELECT count(*) FROM public.market_locations) > 0 OR (SELECT count(*) FROM public.market_domains) > 0 THEN RAISE EXCEPTION 'FAIL 7b: market config readable'; END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN INSERT INTO public.user_roles (user_id, role) VALUES (u1, 'master_admin'); RAISE EXCEPTION 'FAIL 7c: self-granted role';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;

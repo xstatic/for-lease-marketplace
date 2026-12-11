@@ -23,6 +23,8 @@ import { Route as PocCheckIndexRouteImport } from './routes/poc-check.index'
 import { Route as PocCheckAccountRouteImport } from './routes/poc-check.account'
 import { Route as PocCheckCacheTestRouteImport } from './routes/poc-check.cache-test'
 import { Route as PocCheckConfirmRouteImport } from './routes/poc-check.confirm'
+import { Route as AdminMarketsIndexRouteImport } from './routes/admin.markets.index'
+import { Route as AdminMarketsSlugRouteImport } from './routes/admin.markets.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +96,16 @@ const PocCheckConfirmRoute = PocCheckConfirmRouteImport.update({
   path: '/poc-check/confirm',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminMarketsIndexRoute = AdminMarketsIndexRouteImport.update({
+  id: '/admin/markets/',
+  path: '/admin/markets/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMarketsSlugRoute = AdminMarketsSlugRouteImport.update({
+  id: '/admin/markets/$slug',
+  path: '/admin/markets/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -110,6 +122,8 @@ export interface FileRoutesByFullPath {
   '/poc-check/confirm': typeof PocCheckConfirmRoute
   '/admin/': typeof AdminIndexRoute
   '/poc-check/': typeof PocCheckIndexRoute
+  '/admin/markets/$slug': typeof AdminMarketsSlugRoute
+  '/admin/markets/': typeof AdminMarketsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -126,6 +140,8 @@ export interface FileRoutesByTo {
   '/poc-check/confirm': typeof PocCheckConfirmRoute
   '/admin': typeof AdminIndexRoute
   '/poc-check': typeof PocCheckIndexRoute
+  '/admin/markets/$slug': typeof AdminMarketsSlugRoute
+  '/admin/markets': typeof AdminMarketsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +159,8 @@ export interface FileRoutesById {
   '/poc-check/confirm': typeof PocCheckConfirmRoute
   '/admin/': typeof AdminIndexRoute
   '/poc-check/': typeof PocCheckIndexRoute
+  '/admin/markets/$slug': typeof AdminMarketsSlugRoute
+  '/admin/markets/': typeof AdminMarketsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,6 +179,8 @@ export interface FileRouteTypes {
     | '/poc-check/confirm'
     | '/admin/'
     | '/poc-check/'
+    | '/admin/markets/$slug'
+    | '/admin/markets/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -177,6 +197,8 @@ export interface FileRouteTypes {
     | '/poc-check/confirm'
     | '/admin'
     | '/poc-check'
+    | '/admin/markets/$slug'
+    | '/admin/markets'
   id:
     | '__root__'
     | '/'
@@ -193,6 +215,8 @@ export interface FileRouteTypes {
     | '/poc-check/confirm'
     | '/admin/'
     | '/poc-check/'
+    | '/admin/markets/$slug'
+    | '/admin/markets/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -210,6 +234,8 @@ export interface RootRouteChildren {
   PocCheckConfirmRoute: typeof PocCheckConfirmRoute
   AdminIndexRoute: typeof AdminIndexRoute
   PocCheckIndexRoute: typeof PocCheckIndexRoute
+  AdminMarketsSlugRoute: typeof AdminMarketsSlugRoute
+  AdminMarketsIndexRoute: typeof AdminMarketsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -312,6 +338,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PocCheckConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/markets/': {
+      id: '/admin/markets/'
+      path: '/admin/markets'
+      fullPath: '/admin/markets/'
+      preLoaderRoute: typeof AdminMarketsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/markets/$slug': {
+      id: '/admin/markets/$slug'
+      path: '/admin/markets/$slug'
+      fullPath: '/admin/markets/$slug'
+      preLoaderRoute: typeof AdminMarketsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -330,6 +370,8 @@ const rootRouteChildren: RootRouteChildren = {
   PocCheckConfirmRoute: PocCheckConfirmRoute,
   AdminIndexRoute: AdminIndexRoute,
   PocCheckIndexRoute: PocCheckIndexRoute,
+  AdminMarketsSlugRoute: AdminMarketsSlugRoute,
+  AdminMarketsIndexRoute: AdminMarketsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

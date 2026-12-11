@@ -46,5 +46,6 @@ export function summarize(
 /** Sidebar shows only modules that exist in this build. */
 export const NAV_ITEMS = [
   { to: "/admin", label: "Overview" },
+  { to: "/admin/markets", label: "Market Manager" },
   { to: "/admin/account", label: "Security" },
 ] as const;

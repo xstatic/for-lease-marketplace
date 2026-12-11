@@ -12,7 +12,7 @@ export const getHomepage = createServerFn({ method: "GET" }).handler(async () =>
   const [chrome, listings, areas] = await Promise.all([
     marketChrome(ctx.market, ctx.hostname),
     activeListings(ctx.market.id),
-    supabaseAdmin.from("market_local_areas").select("name, slug").eq("market_id", ctx.market.id).order("name"),
+    supabaseAdmin.from("market_locations").select("name, slug").eq("market_id", ctx.market.id).eq("kind", "community").order("name"),
   ]);
   if (areas.error) throw new Error("Homepage unavailable");
   return {

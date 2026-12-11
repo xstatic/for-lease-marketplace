@@ -45,8 +45,8 @@ describe("dashboard market context", () => {
 });
 
 describe("sidebar shows only available modules", () => {
-  it("lists Overview and Security, each reachable on the management host", () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["Overview", "Security"]);
+  it("lists Overview, Market Manager and Security, each reachable on the management host", () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["Overview", "Market Manager", "Security"]);
     for (const i of NAV_ITEMS) expect(isManagementPathAllowed(i.to)).toBe(true);
   });
 });

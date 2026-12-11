@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { getDashboard } from "@/lib/management.functions";
 import { CommandShell } from "@/components/admin/CommandShell";
+import { marketStatusLabel } from "@/lib/market-manager-rules";
 
 const LABEL: Record<string, string> = {
   active: "Active", pending: "Pending", leased: "Leased", expired: "Expired", draft: "Draft", archived: "Archived",
@@ -73,7 +74,7 @@ function Dashboard() {
                 <a href={`https://${m.hostname}/`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 hover:text-primary">
                   <span className="truncate">{m.name}</span><ExternalLink className="size-3 shrink-0" aria-hidden />
                 </a>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${m.status === "live" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{label(m.status)}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${m.status === "live" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{marketStatusLabel(m.status)}</span>
               </li>
             ))}
           </ul>

@@ -1,0 +1,226 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Json } from "@/integrations/supabase/types";
+import { adminSessionFromCookie } from "./domain-session.server";
+import { requireManagementHost } from "./management.server";
+import { geographicMarketName } from "./market-names";
+import * as geo from "./geoapify.server";
+import {
+  DEFAULT_RADIUS_MILES, displayNameFromDomain, milesToMeters, normalizeDomain, slugFromDomain, slugify,
+  toMultiPolygon, transitionBlockers, type MarketStatus,
+} from "./market-manager-rules";
+
+/** Management host + verified Master Admin session bound to that host's market. */
+export async function requireCommandAdmin(request: Request) {
+  let host;
+  try { host = await requireManagementHost(request.url); } catch { throw new Error("Forbidden"); }
+  const session = await adminSessionFromCookie(request);
+  if (!session || session.market.id !== host.market.id) throw new Error("Forbidden");
+  return { host, session };
+}
+
+const COLS = "id, slug, display_name, brand_color, status, kind, email_from_name, email_from_address, seo_title, seo_description, primary_location_name, primary_location_place_id, discovery_radius_miles, created_at";
+
+async function primaryDomains(ids: string[]) {
+  if (!ids.length) return new Map<string, string>();
+  const { data, error } = await supabaseAdmin.from("market_domains").select("hostname, market_id").eq("role", "primary").in("market_id", ids);
+  if (error) throw new Error("Domains unavailable");
+  return new Map((data ?? []).map((d) => [d.market_id, d.hostname]));
+}
+
+export async function listMarkets() {
+  const { data, error } = await supabaseAdmin.from("markets").select(COLS).eq("kind", "regional").order("display_name");
+  if (error) throw new Error("Marketplaces unavailable");
+  const rows = data ?? [];
+  const domains = await primaryDomains(rows.map((r) => r.id));
+  const { data: locs } = rows.length
+    ? await supabaseAdmin.from("market_locations").select("market_id, kind").in("market_id", rows.map((r) => r.id))
+    : { data: [] };
+  return rows.map((r) => ({
+    slug: r.slug, name: geographicMarketName(r.display_name), status: r.status, domain: domains.get(r.id) ?? null,
+    primaryLocation: r.primary_location_name,
+    communities: (locs ?? []).filter((l) => l.market_id === r.id && l.kind === "community").length,
+    neighborhoods: (locs ?? []).filter((l) => l.market_id === r.id && l.kind === "neighborhood").length,
+  }));
+}
+
+export async function createMarket(domainInput: string) {
+  const domain = normalizeDomain(domainInput);
+  if (!domain) return { error: "Enter a valid domain, for example orlandoforlease.com" } as const;
+  const { data: taken } = await supabaseAdmin.from("market_domains").select("hostname").in("hostname", [domain, `www.${domain}`]);
+  if (taken?.length) return { error: "That domain is already assigned to a marketplace" } as const;
+  const base = slugFromDomain(domain);
+  const { data: slugs } = await supabaseAdmin.from("markets").select("slug").like("slug", `${base}%`);
+  const used = new Set((slugs ?? []).map((s) => s.slug));
+  let slug = base;
+  for (let i = 2; used.has(slug); i++) slug = `${base}-${i}`;
+  const name = displayNameFromDomain(domain);
+  const { data: m, error } = await supabaseAdmin.from("markets").insert({
+    slug, display_name: name, status: "draft", kind: "regional", seo_title: name,
+    email_from_name: name, email_from_address: `no-reply@${domain}`, discovery_radius_miles: DEFAULT_RADIUS_MILES,
+  }).select("id, slug").single();
+  if (error || !m) return { error: "Marketplace could not be created" } as const;
+  const { error: dErr } = await supabaseAdmin.from("market_domains").insert({ hostname: domain, market_id: m.id, role: "primary" });
+  if (dErr) {
+    await supabaseAdmin.from("markets").delete().eq("id", m.id);
+    return { error: "Domain could not be assigned" } as const;
+  }
+  return { slug: m.slug } as const;
+}
+
+async function marketBySlug(slug: string) {
+  const { data, error } = await supabaseAdmin.from("markets").select(COLS).eq("slug", slug).eq("kind", "regional").maybeSingle();
+  if (error) throw new Error("Marketplace unavailable");
+  if (!data) throw new Error("Marketplace not found");
+  return data;
+}
+
+export type GeoLocation = { id: string; kind: "community" | "neighborhood"; name: string; slug: string; parent_id: string | null; place_id: string | null; source: string; has_boundary: boolean; lng: number | null; lat: number | null };
+type Geography = { boundary: Json | null; primary: { lng: number; lat: number } | null; locations: GeoLocation[] };
+
+async function geography(id: string): Promise<Geography> {
+  const { data, error } = await supabaseAdmin.rpc("admin_market_geography", { _market: id });
+  if (error) throw new Error("Geography unavailable");
+  return data as unknown as Geography;
+}
+
+export async function marketDetail(slug: string) {
+  const m = await marketBySlug(slug);
+  const [{ data: domains }, g] = await Promise.all([
+    supabaseAdmin.from("market_domains").select("hostname, role").eq("market_id", m.id).order("role"),
+    geography(m.id),
+  ]);
+  return { market: { ...m, geographic_name: geographicMarketName(m.display_name) }, domains: domains ?? [], geography: g };
+}
+
+export type MarketPatch = { display_name?: string; brand_color?: string } & Partial<Record<"email_from_name" | "email_from_address" | "seo_title" | "seo_description", string | null>>;
+
+export async function updateMarket(slug: string, patch: MarketPatch) {
+  const m = await marketBySlug(slug);
+  if (patch.email_from_address) {
+    const domain = (await primaryDomains([m.id])).get(m.id);
+    if (domain && !patch.email_from_address.toLowerCase().endsWith(`@${domain}`)) return { error: `Sender address must end with @${domain}` } as const;
+  }
+  const { error } = await supabaseAdmin.from("markets").update(patch).eq("id", m.id);
+  if (error) return { error: "Changes could not be saved" } as const;
+  return { ok: true } as const;
+}
+
+export async function setStatus(slug: string, target: MarketStatus) {
+  const m = await marketBySlug(slug);
+  const [domain, g] = await Promise.all([primaryDomains([m.id]).then((d) => d.get(m.id) ?? null), geography(m.id)]);
+  const blockers = transitionBlockers(target, {
+    status: m.status, kind: m.kind, displayName: m.display_name, primaryDomain: domain,
+    emailFromName: m.email_from_name, emailFromAddress: m.email_from_address,
+    hasBoundary: g.boundary !== null, hasPrimaryLocation: g.primary !== null,
+    seoTitle: m.seo_title, seoDescription: m.seo_description,
+  });
+  if (blockers.length) return { error: "Status not changed", blockers } as const;
+  const { error } = await supabaseAdmin.from("markets").update({ status: target }).eq("id", m.id);
+  if (error) return { error: "Status could not be changed", blockers: [] } as const;
+  return { ok: true } as const;
+}
+
+export async function setPrimaryLocation(slug: string, place: { placeId: string; name: string; lat: number; lng: number } | null, radius: number) {
+  const m = await marketBySlug(slug);
+  const { error } = await supabaseAdmin.rpc("admin_set_primary_location", {
+    _market: m.id, _name: place?.name ?? null as unknown as string, _place_id: place?.placeId ?? null as unknown as string,
+    _lng: place?.lng ?? null as unknown as number, _lat: place?.lat ?? null as unknown as number, _radius: radius,
+  });
+  if (error) return { error: "Primary Location could not be saved" } as const;
+  return { ok: true } as const;
+}
+
+export const searchCities = (text: string) => geo.autocompleteCities(text);
+
+export async function discover(slug: string, kind: "community" | "neighborhood", parentId: string | null) {
+  const m = await marketBySlug(slug);
+  if (kind === "community") {
+    const { data } = await supabaseAdmin.from("markets").select("primary_location_place_id").eq("id", m.id).single();
+    const g = await geography(m.id);
+    if (!g.primary || !data?.primary_location_place_id) return { error: "Set the Primary Location first", results: [] } as const;
+    return { results: await geo.nearbyCommunities(g.primary.lng, g.primary.lat, milesToMeters(m.discovery_radius_miles)) } as const;
+  }
+  if (!parentId) return { error: "Choose a city or community", results: [] } as const;
+  const { data: parent } = await supabaseAdmin.from("market_locations").select("place_id").eq("id", parentId).eq("market_id", m.id).eq("kind", "community").maybeSingle();
+  if (!parent) return { error: "City or community not found", results: [] } as const;
+  if (!parent.place_id) return { error: "This community was added manually, so it cannot be searched. Add its neighborhoods by bulk paste.", results: [] } as const;
+  return { results: await geo.neighborhoodsWithin(parent.place_id) } as const;
+}
+
+const dbMessage = (e: { code?: string; message?: string }, fallback: string) => (e.code === "23514" && e.message ? e.message : fallback);
+
+export async function importLocations(slug: string, kind: "community" | "neighborhood", parentId: string | null,
+  items: { placeId: string; name: string; lat: number; lng: number }[]) {
+  const m = await marketBySlug(slug);
+  let outlines = 0;
+  for (let i = 0; i < items.length; i += 4) {
+    const batch = items.slice(i, i + 4);
+    const shapes = kind === "community" ? await Promise.all(batch.map((it) => geo.placeOutline(it.placeId).catch(() => null))) : batch.map(() => null);
+    for (const [j, it] of batch.entries()) {
+      const shape = shapes[j] ?? null;
+      if (shape) outlines++;
+      const { error } = await supabaseAdmin.rpc("admin_upsert_market_location", {
+        _market: m.id, _kind: kind, _name: it.name, _slug: slugify(it.name) || it.placeId.slice(0, 12),
+        _parent: (kind === "neighborhood" ? parentId : null) as unknown as string, _place_id: it.placeId,
+        _lng: it.lng, _lat: it.lat, _boundary: shape as Json, _source: "geoapify",
+      });
+      if (error) return { error: dbMessage(error, "Import failed"), imported: i + j } as const;
+    }
+  }
+  return { imported: items.length, outlines } as const;
+}
+
+export async function addManual(slug: string, kind: "community" | "neighborhood", parentId: string | null, names: string[]) {
+  const m = await marketBySlug(slug);
+  for (const name of names) {
+    const { error } = await supabaseAdmin.rpc("admin_upsert_market_location", {
+      _market: m.id, _kind: kind, _name: name, _slug: slugify(name) || "location",
+      _parent: (kind === "neighborhood" ? parentId : null) as unknown as string, _place_id: null as unknown as string,
+      _lng: null as unknown as number, _lat: null as unknown as number, _boundary: null as unknown as Json, _source: "manual",
+    });
+    if (error) return { error: dbMessage(error, "Could not add locations") } as const;
+  }
+  return { added: names.length } as const;
+}
+
+export async function updateLocation(slug: string, id: string, patch: { name?: string; parentId?: string | null }) {
+  const m = await marketBySlug(slug);
+  const { data: loc } = await supabaseAdmin.from("market_locations").select("id, kind").eq("id", id).eq("market_id", m.id).maybeSingle();
+  if (!loc) return { error: "Location not found" } as const;
+  const update: { name?: string; parent_id?: string | null } = {};
+  if (patch.name !== undefined) update.name = patch.name;
+  if (patch.parentId !== undefined) {
+    if (loc.kind !== "neighborhood") return { error: "Only neighborhoods have a parent" } as const;
+    if (patch.parentId) {
+      const { data: p } = await supabaseAdmin.from("market_locations").select("id").eq("id", patch.parentId).eq("market_id", m.id).eq("kind", "community").maybeSingle();
+      if (!p) return { error: "Parent must be a city or community in this marketplace" } as const;
+    }
+    update.parent_id = patch.parentId;
+  }
+  const { error } = await supabaseAdmin.from("market_locations").update(update).eq("id", id);
+  if (error) return { error: "Location could not be saved" } as const;
+  return { ok: true } as const;
+}
+
+export async function deleteLocation(slug: string, id: string) {
+  const m = await marketBySlug(slug);
+  const { error } = await supabaseAdmin.from("market_locations").delete().eq("id", id).eq("market_id", m.id);
+  if (error) return { error: "Location could not be removed" } as const;
+  return { ok: true } as const;
+}
+
+export async function generateBoundary(slug: string) {
+  const m = await marketBySlug(slug);
+  const { data, error } = await supabaseAdmin.rpc("admin_generate_market_boundary", { _market: m.id });
+  if (error) return { error: error.code === "23514" ? "No imported city or community has an outline yet. Import communities or upload GeoJSON." : "Boundary could not be generated" } as const;
+  return { combined: data } as const;
+}
+
+export async function uploadBoundary(slug: string, geojson: unknown) {
+  const m = await marketBySlug(slug);
+  const shape = toMultiPolygon(geojson);
+  if (!shape) return { error: "The file must contain a Polygon or MultiPolygon" } as const;
+  const { error } = await supabaseAdmin.rpc("admin_set_market_boundary", { _market: m.id, _geojson: shape as unknown as Json });
+  if (error) return { error: "That boundary is not valid" } as const;
+  return { ok: true } as const;
+}

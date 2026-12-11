@@ -7,8 +7,20 @@ import { Button } from "./ui/button";
 export type MapPin = { id: string; slug: string; lat: number; lng: number; label: string; title: string };
 
 /** Browser-only module, dynamically imported behind ClientOnly by every caller. */
-export default function ListingMap({ pins, highlightedId = null, onSelect, zoom = 12, interactive = true }: {
+/** All [lng, lat] positions inside a GeoJSON geometry. */
+function positions(g: unknown, out: [number, number][] = []): [number, number][] {
+  if (Array.isArray(g)) {
+    if (typeof g[0] === "number" && typeof g[1] === "number") out.push([g[0], g[1]]);
+    else g.forEach((c) => positions(c, out));
+  } else if (g && typeof g === "object" && "coordinates" in g) positions((g as { coordinates: unknown }).coordinates, out);
+  return out;
+}
+
+export default function ListingMap({ pins, highlightedId = null, onSelect, zoom = 12, interactive = true, boundary = null, label = "Map of listings" }: {
   pins: MapPin[];
+  /** Optional Polygon/MultiPolygon outline (Market Manager boundary preview). */
+  boundary?: unknown;
+  label?: string;
   highlightedId?: string | null;
   onSelect?: (slug: string) => void;
   zoom?: number;
@@ -53,6 +65,20 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
   useEffect(() => {
     const m = map.current;
     if (!m) return;
+    const data = { type: "FeatureCollection" as const, features: boundary ? [{ type: "Feature" as const, properties: {}, geometry: boundary as maplibregl.GeoJSONSourceSpecification["data"] as never }] : [] };
+    const apply = () => {
+      const src = m.getSource("boundary") as maplibregl.GeoJSONSource | undefined;
+      if (src) { src.setData(data); return; }
+      m.addSource("boundary", { type: "geojson", data });
+      m.addLayer({ id: "boundary-fill", type: "fill", source: "boundary", paint: { "fill-color": "#eab308", "fill-opacity": 0.18 } });
+      m.addLayer({ id: "boundary-line", type: "line", source: "boundary", paint: { "line-color": "#ca8a04", "line-width": 2 } });
+    };
+    if (m.isStyleLoaded()) apply(); else m.once("load", apply);
+  }, [boundary]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
     const ids = new Set(pins.map((p) => p.id));
     markers.current.forEach((entry, id) => {
       if (!ids.has(id)) { entry.root.unmount(); entry.marker.remove(); markers.current.delete(id); }
@@ -75,16 +101,18 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
       entry.marker.getElement().style.zIndex = p.id === highlightedId ? "10" : "0";
     }
     // Labels/highlighting must never reset a user's zoom or pan.
-    const signature = JSON.stringify([zoom, pins.map((p) => [p.id, p.lng, p.lat])]);
+    const outline = positions(boundary);
+    const signature = JSON.stringify([zoom, pins.map((p) => [p.id, p.lng, p.lat]), outline.length, outline[0]]);
     fitVisible.current = () => {
       if (!el.current?.clientWidth || !el.current.clientHeight) return;
       if (geometry.current === signature) return;
       geometry.current = signature;
-      const first = pins[0];
-      if (first && pins.length === 1) m.jumpTo({ center: [first.lng, first.lat], zoom });
+      const first = pins[0] ?? (outline[0] ? { lng: outline[0][0], lat: outline[0][1] } : undefined);
+      if (first && pins.length + outline.length === 1) m.jumpTo({ center: [first.lng, first.lat], zoom });
       else if (first) {
         const bounds = new maplibregl.LngLatBounds([first.lng, first.lat], [first.lng, first.lat]);
         pins.forEach((p) => bounds.extend([p.lng, p.lat]));
+        outline.forEach((c) => bounds.extend(c));
         // Mobile: keep pills clear of the zoom control (top-left) and the floating Map/List button (bottom).
         const narrow = el.current.clientWidth < 1024;
         const padding = narrow ? { top: 80, bottom: 112, left: 72, right: 72 } : 48;
@@ -92,9 +120,9 @@ export default function ListingMap({ pins, highlightedId = null, onSelect, zoom 
       } else m.jumpTo({ center: [-81.5, 27.5], zoom: 6 });
     };
     fitVisible.current();
-  }, [pins, zoom, highlightedId, interactive]);
+  }, [pins, zoom, highlightedId, interactive, boundary]);
 
-  return <div className="relative h-full w-full"><div ref={el} className="h-full w-full" role="region" aria-label="Map of listings" />
+  return <div className="relative h-full w-full"><div ref={el} className="h-full w-full" role="region" aria-label={label} />
     {failed && <p role="status" className="absolute inset-x-4 bottom-9 bg-background px-3 py-2 text-xs text-muted-foreground">Some map tiles could not load. Listings remain available.</p>}
   </div>;
 }

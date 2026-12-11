@@ -638,6 +638,67 @@ export type Database = {
           },
         ]
       }
+      market_locations: {
+        Row: {
+          boundary: unknown
+          created_at: string
+          id: string
+          kind: string
+          location: unknown
+          market_id: string
+          name: string
+          parent_id: string | null
+          place_id: string | null
+          slug: string
+          sort_order: number
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          boundary?: unknown
+          created_at?: string
+          id?: string
+          kind?: string
+          location?: unknown
+          market_id: string
+          name: string
+          parent_id?: string | null
+          place_id?: string | null
+          slug: string
+          sort_order?: number
+          source?: string
+        }
+        Update: {
+          boundary?: unknown
+          created_at?: string
+          id?: string
+          kind?: string
+          location?: unknown
+          market_id?: string
+          name?: string
+          parent_id?: string | null
+          place_id?: string | null
+          slug?: string
+          sort_order?: number
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_locations_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_locations_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "market_locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       market_memberships: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"]
@@ -716,6 +777,7 @@ export type Database = {
           boundary: unknown
           brand_color: string
           created_at: string
+          discovery_radius_miles: number
           display_name: string
           email_from: string | null
           email_from_address: string | null
@@ -723,6 +785,9 @@ export type Database = {
           id: string
           is_active: boolean
           kind: Database["public"]["Enums"]["market_kind"]
+          primary_location: unknown
+          primary_location_name: string | null
+          primary_location_place_id: string | null
           seo_description: string | null
           seo_title: string | null
           slug: string
@@ -733,6 +798,7 @@ export type Database = {
           boundary?: unknown
           brand_color?: string
           created_at?: string
+          discovery_radius_miles?: number
           display_name: string
           email_from?: string | null
           email_from_address?: string | null
@@ -740,6 +806,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           kind?: Database["public"]["Enums"]["market_kind"]
+          primary_location?: unknown
+          primary_location_name?: string | null
+          primary_location_place_id?: string | null
           seo_description?: string | null
           seo_title?: string | null
           slug: string
@@ -749,6 +818,7 @@ export type Database = {
           boundary?: unknown
           brand_color?: string
           created_at?: string
+          discovery_radius_miles?: number
           display_name?: string
           email_from?: string | null
           email_from_address?: string | null
@@ -756,6 +826,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           kind?: Database["public"]["Enums"]["market_kind"]
+          primary_location?: unknown
+          primary_location_name?: string | null
+          primary_location_place_id?: string | null
           seo_description?: string | null
           seo_title?: string | null
           slug?: string
@@ -939,6 +1012,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_generate_market_boundary: {
+        Args: { _market: string }
+        Returns: number
+      }
+      admin_market_geography: { Args: { _market: string }; Returns: Json }
       admin_save_listing: {
         Args: {
           _actor: string
@@ -951,11 +1029,42 @@ export type Database = {
         }
         Returns: string
       }
+      admin_set_market_boundary: {
+        Args: { _geojson: Json; _market: string }
+        Returns: undefined
+      }
+      admin_set_primary_location: {
+        Args: {
+          _lat: number
+          _lng: number
+          _market: string
+          _name: string
+          _place_id: string
+          _radius: number
+        }
+        Returns: undefined
+      }
+      admin_upsert_market_location: {
+        Args: {
+          _boundary: Json
+          _kind: string
+          _lat: number
+          _lng: number
+          _market: string
+          _name: string
+          _parent: string
+          _place_id: string
+          _slug: string
+          _source: string
+        }
+        Returns: string
+      }
       can_access_market_row: {
         Args: { _market: string; _owner: string }
         Returns: boolean
       }
       current_market_id: { Args: Record<PropertyKey, never>; Returns: string }
+      geo_multipolygon: { Args: { _g: Json }; Returns: unknown }
       has_active_membership: {
         Args: { _market: string; _user: string }
         Returns: boolean

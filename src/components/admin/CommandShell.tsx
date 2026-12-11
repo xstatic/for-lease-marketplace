@@ -1,18 +1,20 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from "lucide-react";
+import { Globe2, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from "lucide-react";
 import { NAV_ITEMS, ALL_MARKETS } from "@/lib/dashboard-rules";
 
-const ICONS = { "/admin": LayoutDashboard, "/admin/account": ShieldCheck } as const;
+const ICONS = { "/admin": LayoutDashboard, "/admin/markets": Globe2, "/admin/account": ShieldCheck } as const;
 
 type Props = {
   title: string;
   markets: { slug: string; name: string }[];
   scope: string;
+  /** Overrides the default (stay on this page with ?market=). */
+  onScopeChange?: (scope: string) => void;
   children: ReactNode;
 };
 
-export function CommandShell({ title, markets, scope, children }: Props) {
+export function CommandShell({ title, markets, scope, onScopeChange, children }: Props) {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
@@ -23,7 +25,7 @@ export function CommandShell({ title, markets, scope, children }: Props) {
         const Icon = ICONS[item.to];
         return (
           <Link key={item.to} to={item.to} search={market ? { market } : {}} onClick={() => setOpen(false)}
-            activeOptions={{ exact: true, includeSearch: false }}
+            activeOptions={{ exact: item.to !== "/admin/markets", includeSearch: false }}
             className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground ${compact ? "justify-center px-2" : ""}`}
             activeProps={{ className: "bg-accent text-accent-foreground" }}>
             <Icon className="size-4 shrink-0" aria-hidden />
@@ -43,7 +45,7 @@ export function CommandShell({ title, markets, scope, children }: Props) {
           </div>
           <button type="button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={`shrink-0 rounded-md p-2 text-muted-foreground ${collapsed ? "" : "mr-3"} hover:bg-muted hover:text-foreground`}
             onClick={() => setCollapsed((value) => !value)}>
             {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>
@@ -66,6 +68,7 @@ export function CommandShell({ title, markets, scope, children }: Props) {
           <select id="market-context" value={scope}
             onChange={(e) => {
               const v = e.target.value;
+              if (onScopeChange) { onScopeChange(v); return; }
               void navigate({ to: ".", search: v === ALL_MARKETS ? {} : { market: v }, replace: true });
             }}
             className="col-span-2 h-9 w-full rounded-md border border-input bg-card px-2 text-sm outline-hidden focus:ring-2 focus:ring-ring sm:col-auto sm:ml-auto sm:w-auto sm:max-w-[12rem] sm:shrink-0">

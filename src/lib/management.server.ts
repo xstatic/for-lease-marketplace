@@ -37,7 +37,7 @@ export async function managementDirectory(): Promise<ManagementDirectoryItem[]> 
   });
   const ids = rows.map((r) => r.id);
   const { data: areas } = ids.length
-    ? await supabaseAdmin.from("market_local_areas").select("market_id, name").in("market_id", ids).order("name")
+    ? await supabaseAdmin.from("market_locations").select("market_id, name").in("market_id", ids).eq("kind", "community").order("name")
     : { data: [] };
   return rows.map((row) => ({
     ...row,
