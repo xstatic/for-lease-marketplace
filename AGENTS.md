@@ -38,7 +38,7 @@ use the editor.
 - A sign-in session is bound to exactly one market at creation (`session_markets`, by session_id claim); `test_records`-style market data needs binding + active membership + owner match in RLS. Why: multi-market users must not cross markets.
 - Auth emails/links are generated server-side and sent through Resend from the market's `markets.email_from` (`no-reply@<market domain>`); links are single-use `email_actions` rows valid only on the issuing market's host. Why: regional sender and no cross-market link use.
 - Each host has a `market_domains.role` (primary/redirect/reserved); redirect hosts 301 to the market's primary host (same path+query), reserved → 404, one primary per market. `redirect_to_host` is deprecated. Why: data-driven domain roles, no hard-coded hosts.
-- Market boundaries live in `markets.boundary` (PostGIS in the `extensions` schema); a security-definer trigger rejects out-of-boundary point writes in the database, and server code only maps that error to a message. Why: direct database writes must not bypass the boundary.
+- Market boundaries live in `markets.service_area` (MultiPolygon; `boundary` is deprecated) (PostGIS in the `extensions` schema); a security-definer trigger rejects out-of-boundary point writes in the database, and server code only maps that error to a message. Why: direct database writes must not bypass the boundary.
 - Per-host SEO (title, description, canonical, robots Sitemap line, sitemap.xml) is built from the request hostname and the `markets` row; noindex stays on every response during the POC. Why: one host never references another.
 - Market lifecycle (`markets.status`) is enforced in `src/start.ts` via pure rules in `src/lib/market-rules.ts`: Draft/Archived 404, Suspended 503, Prelaunch only for verified testers except sign-in paths, Live public. `is_active` is deprecated. Why: status changes need no code.
 - Session recovery, inactivity renewal and marketplace-switch rules: `src/lib/AGENTS.md`.
@@ -61,4 +61,4 @@ use the editor.
 - FLM password recovery reuses the regional `email_actions` flow, limited to the designated Master Admin email and recovery kind on the management host. Why: one host-bound single-use recovery path.
 - The FLM homepage uses the scoped `.theme-command` tokens in `src/styles.css` (dark charcoal + golden yellow). Why: Executive Command Center styling without affecting regional sites.
 - Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.
-- Gate 2 admin editing rules: `src/lib/AGENTS.md`.
+- Gate 2 admin editing and Gate 3B Market Manager rules: `src/lib/AGENTS.md`.

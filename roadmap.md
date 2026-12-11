@@ -100,3 +100,12 @@
 - [x] Restored palm-tree logos and regional subtitles on public FLM tiles
 - [x] 115 automated tests and the complete 37-check rollback database suite passed
 - [ ] Production smoke checks and publish
+
+## Gate 3B — Market Manager (authorized December 11, 2026)
+- [x] Market Manager table + domain-only Add New Marketplace
+- [x] Tabs: General (status validation, domains), Geography, Branding, Email, SEO
+- [x] Geoapify Primary Location, 25-mile discovery, neighborhoods with parents, import, edit, bulk paste
+- [x] Boundary generation from community outlines + GeoJSON fallback, MapLibre preview
+- [x] "Local Area" retired (market_locations); FLM tile brand headings; sidebar chevron spacing
+- [x] 38-check database suite + automated tests
+- [ ] Owner UAT (signed-in Master Admin)

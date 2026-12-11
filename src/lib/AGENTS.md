@@ -10,4 +10,10 @@
 - Switcher badges come from `fl_cid` (HttpOnly host-only cookie, adopted from `?fl_cid=` on a switch link then stripped by a 302) matched to `session_markets.client_instance_id`; it is informational only and never authorizes. Why: browser-specific SWITCH/SIGN IN without SSO or user-only DB inference.
 
 # FLM Command Center (Gate 3A)
-- FLM Command Center (`/admin`, `/admin/account`) uses `CommandShell`; sidebar items come from `NAV_ITEMS` in `src/lib/dashboard-rules.ts` and list only built modules; market context is the `market` search param, unknown values mean All Marketplaces. Why: owner rule, no placeholder modules or dashboard customization.
+- FLM Command Center (`/admin`, `/admin/markets`, `/admin/account`) uses `CommandShell`; sidebar items come from `NAV_ITEMS` in `src/lib/dashboard-rules.ts` and list only built modules; market context is the `market` search param, unknown values mean All Marketplaces. Why: owner rule, no placeholder modules or dashboard customization.
+
+# Market Manager (Gate 3B)
+- Market configuration goes through `market-manager.server.ts` behind `requireCommandAdmin` (management host + Master Admin session bound to FLM); geography writes use the service_role-only `admin_*` SQL helpers. Why: browsers never touch market config tables.
+- Cities/communities and neighborhoods/districts live in `market_locations` (`kind`, neighborhood `parent_id` must be a community in the same market); `market_local_areas` and the term "Local Area" are retired. Why: owner terminology and explicit parent associations.
+- Status changes are validated by `transitionBlockers` in `market-manager-rules.ts`; draft displays as "Being Provisioned" via `marketStatusLabel`. Why: simple transition validation instead of a readiness UI.
+- Geoapify is called only from `geoapify.server.ts` with `GEOAPIFY_API_KEY`; boundary previews reuse `ListingMap` (MapLibre) with its `boundary` prop. Why: one map stack, key stays server-side.
