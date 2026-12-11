@@ -52,7 +52,8 @@ function MarketManagerPage() {
     try {
       const r = await create({ data: { domain } });
       if ("error" in r) { toast.error(r.error); return; }
-      toast.success("Marketplace created");
+      if (r.provisioned) toast.success("Marketplace created · domain Provisioned");
+      else toast.warning("Marketplace created · domain Unprovisioned. Connect DNS, then use Recheck Domain.");
       await navigate({ to: "/admin/markets/$slug", params: { slug: r.slug }, search: {} });
     } catch { toast.error("Marketplace could not be created"); } finally { setBusy(false); }
   };

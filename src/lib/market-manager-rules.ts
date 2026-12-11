@@ -61,6 +61,8 @@ export type ReadinessFacts = {
   hasPrimaryLocation: boolean;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** A fresh, successful HTTPS verification of the primary domain. */
+  primaryDomainVerified: boolean;
 };
 
 /** Reasons a status change is refused; empty means allowed. */
@@ -72,6 +74,7 @@ export function transitionBlockers(target: MarketStatus, m: ReadinessFacts): str
   const b: string[] = [];
   if (!m.displayName?.trim()) b.push("Marketplace name is required");
   if (!m.primaryDomain) b.push("A primary domain is required");
+  else if (!m.primaryDomainVerified) b.push(`Primary domain ${m.primaryDomain} is not provisioned: it must answer over secure HTTPS and serve this marketplace`);
   if (!m.hasPrimaryLocation) b.push("Primary Location is required");
   if (!m.hasBoundary) b.push("Marketplace Boundary is required");
   if (!m.emailFromName?.trim() || !m.emailFromAddress?.trim()) b.push("Email sender name and address are required");
@@ -133,4 +136,35 @@ export function screenDiscovery<T extends Candidate>(results: T[], opts: {
     seen.add(s);
     return [{ ...r, known: places.has(r.placeId) || slugs.has(s) }];
   });
+}
+
+type Ring = number[][];
+const polygonsOf = (g: unknown): Ring[][] => {
+  const o = g as { type?: string; coordinates?: unknown };
+  if (o?.type === "Polygon") return [o.coordinates as Ring[]];
+  if (o?.type === "MultiPolygon") return o.coordinates as Ring[][];
+  return [];
+};
+const inRing = (x: number, y: number, ring: Ring) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi = 0, yi = 0] = ring[i] ?? [], [xj = 0, yj = 0] = ring[j] ?? [];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+
+/** Point inside a Polygon/MultiPolygon (outer ring in, holes out). */
+export function pointInShape(lng: number, lat: number, g: unknown): boolean {
+  return polygonsOf(g).some(([outer, ...holes]) => !!outer && inRing(lng, lat, outer) && !holes.some((h) => inRing(lng, lat, h)));
+}
+
+/** [minLng, minLat, maxLng, maxLat] of a Polygon/MultiPolygon, or null when empty. */
+export function bbox(g: unknown): [number, number, number, number] | null {
+  let b: [number, number, number, number] | null = null;
+  for (const poly of polygonsOf(g)) for (const ring of poly) for (const [x, y] of ring) {
+    if (x === undefined || y === undefined) continue;
+    b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y];
+  }
+  return b;
 }

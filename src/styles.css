@@ -241,3 +241,15 @@
   --shadow-property-value: 0 18px 40px -24px oklch(0 0 0 / 0.7);
   color-scheme: dark;
 }
+
+/* Global dropdown standard: one chevron 12px from the right edge with clear space before the text.
+   Unlayered so it wins over per-component padding utilities. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  padding-right: 2.25rem;
+  text-overflow: ellipsis;
+}

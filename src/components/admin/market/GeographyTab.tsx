@@ -12,6 +12,7 @@ import {
 } from "@/lib/market-manager.functions";
 import { DEFAULT_RADIUS_MILES, parseBulkNames } from "@/lib/market-manager-rules";
 import { Panel, field } from "./SettingsTabs";
+import { useConfirm } from "../ConfirmDialog";
 
 const ListingMap = lazy(() => import("@/components/ListingMap"));
 
@@ -60,7 +61,7 @@ export function GeographyTab({ data }: { data: MarketConfig }) {
         ? "Discovers every city and town in the county, regardless of the discovery radius."
         : `Discovers cities, towns, villages and hamlets within ${data.market.discovery_radius_miles} miles of the Primary Location.`} />
     <LocationSection slug={slug} kind="neighborhood" title="Neighborhoods / Districts" rows={neighborhoods} communities={communities}
-      note="Each neighborhood or district belongs to one parent city or community. Discovery returns named points only; review and add missing names by bulk paste." />
+      note="Each neighborhood or district belongs to one parent city or community. Discovery returns every named neighborhood, district or subdivision Geoapify has inside the parent's outline; add missing names by bulk paste." />
     <BoundarySection data={data} />
   </>;
 }
@@ -225,9 +226,10 @@ function LocationList({ slug, kind, rows, communities }: { slug: string; kind: K
   const include = useServerFn(setLocationIncluded);
   const { busy, run } = useAction();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const { confirm, dialog } = useConfirm();
   if (!rows.length) return <p className="mt-4 text-sm text-muted-foreground">None added yet.</p>;
   return (
-    <ul className="mt-5 divide-y divide-border rounded-lg border border-border">
+    <><ul className="mt-5 divide-y divide-border rounded-lg border border-border">
       {rows.map((r) => (
         <li key={r.id} className="grid gap-2 px-3 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           {editing?.id === r.id ? (
@@ -262,11 +264,12 @@ function LocationList({ slug, kind, rows, communities }: { slug: string; kind: K
             )}
             <Button type="button" size="sm" variant="ghost" onClick={() => setEditing({ id: r.id, name: r.name })}>Rename</Button>
             <Button type="button" size="sm" variant="ghost" disabled={busy !== null}
-              onClick={() => { if (window.confirm(`Remove ${r.name}?`)) void run(`d${r.id}`, () => remove({ data: { slug, id: r.id } }), () => "Removed"); }}>Remove</Button>
+              onClick={() => void confirm({ title: `Remove ${r.name}?`, description: kind === "community" ? "Its neighborhoods stay but lose this parent." : "This name is removed from the marketplace.", confirmLabel: "Remove" })
+                .then((yes) => { if (yes) void run(`d${r.id}`, () => remove({ data: { slug, id: r.id } }), () => "Removed"); })}>Remove</Button>
           </span>
         </li>
       ))}
-    </ul>
+    </ul>{dialog}</>
   );
 }
 
@@ -278,11 +281,17 @@ function BoundarySection({ data }: { data: MarketConfig }) {
   const [geojson, setGeojson] = useState("");
   const recover = useServerFn(recoverLocationOutlines);
   const comms = data.geography.locations.filter((l) => l.kind === "community");
-  const outlined = comms.filter((l) => l.has_boundary && (l.include_in_boundary || l.is_primary)).length;
+  // The Primary Location is reported on its own, never as an additional community.
+  const others = comms.filter((l) => !l.is_primary);
+  const outlined = others.filter((l) => l.has_boundary && l.include_in_boundary).length;
   const missing = comms.filter((l) => !l.has_boundary && (l.place_id || l.lng !== null)).length;
+  const missingOthers = others.filter((l) => !l.has_boundary && (l.place_id || l.lng !== null)).length;
+  const { confirm, dialog } = useConfirm();
+  const replaceOk = () => !data.geography.boundary ? Promise.resolve(true)
+    : confirm({ title: "Replace the current boundary?", description: "Listing eligibility will use the new boundary.", confirmLabel: "Replace boundary" });
   const primaryOutline = data.geography.primary?.has_boundary === true;
   const p = data.geography.primary;
-  const pins = p ? [{ id: "primary", slug: "primary", lat: p.lat, lng: p.lng, label: "Primary", title: data.market.primary_location_name ?? "Primary Location" }] : [];
+  const pins = p && !data.geography.boundary ? [{ id: "primary", slug: "primary", lat: p.lat, lng: p.lng, label: "Primary", title: data.market.primary_location_name ?? "Primary Location" }] : [];
 
   const submitGeojson = () => {
     let parsed: unknown;
@@ -298,7 +307,7 @@ function BoundarySection({ data }: { data: MarketConfig }) {
 
   return (
     <Panel title="Marketplace Boundary" note={data.geography.boundary ? "A boundary is set. Listings must fall inside it." : "No boundary set yet."}>
-      <div className="h-80 overflow-hidden rounded-lg border border-border bg-muted">
+      <div className="h-[28rem] overflow-hidden rounded-lg border border-border bg-muted">
         <ClientOnly fallback={<div className="h-full w-full bg-muted" />}>
           <Suspense fallback={<div className="h-full w-full bg-muted" />}>
             <ListingMap pins={pins} boundary={data.geography.boundary} zoom={10} label="Marketplace boundary preview" />
@@ -306,14 +315,17 @@ function BoundarySection({ data }: { data: MarketConfig }) {
         </ClientOnly>
       </div>
       <div className="mt-4 grid gap-2">
-        <p className="text-sm">Primary Location outline: {primaryOutline ? "available" : "not available"} · {outlined} included {outlined === 1 ? "community has" : "communities have"} an outline{missing ? ` · ${missing} missing` : ""}.</p>
+        <p className="text-sm">Primary Location outline: {primaryOutline ? "available" : "not available"} · {outlined} additional included {outlined === 1 ? "community has" : "communities have"} an outline{missingOthers ? ` · ${missingOthers} missing` : ""}.</p>
         <div className="flex flex-wrap gap-2">
         {missing > 0 && <Button type="button" variant="secondary" disabled={busy !== null}
-          onClick={() => void run("recover", () => recover({ data: { slug } }), (r) => `Retrieved ${r.recovered} outline${r.recovered === 1 ? "" : "s"}${r.missing ? `; ${r.missing} have none available` : ""}`)}>
+          onClick={() => void run("recover", () => recover({ data: { slug } }), (r) => {
+            if (r.recovered === 0) { toast.warning(`No outlines were available${r.missing ? ` for ${r.missing} location${r.missing === 1 ? "" : "s"}` : ""}`); return null; }
+            return `Retrieved ${r.recovered} outline${r.recovered === 1 ? "" : "s"}${r.missing ? `; ${r.missing} have none available` : ""}`;
+          })}>
           {busy === "recover" ? "Retrieving…" : "Retrieve missing outlines"}
         </Button>}
         <Button type="button" disabled={busy !== null || (outlined === 0 && !primaryOutline)}
-          onClick={() => { if (!data.geography.boundary || window.confirm("Replace the current boundary?")) void run("generate", () => generate({ data: { slug } }), (r) => "combined" in r ? `Boundary generated from ${r.combined} outlines` : null); }}>
+          onClick={() => void replaceOk().then((yes) => { if (yes) void run("generate", () => generate({ data: { slug } }), (r) => "combined" in r ? `Boundary generated from ${r.combined} outlines` : null); })}>
           {busy === "generate" ? "Generating…" : "Generate boundary from Primary Location and communities"}
         </Button></div>
       </div>
@@ -322,8 +334,9 @@ function BoundarySection({ data }: { data: MarketConfig }) {
         <input type="file" accept=".json,.geojson,application/geo+json,application/json" onChange={(e) => void readFile(e)} className="text-sm" aria-label="GeoJSON file" />
         <Textarea rows={4} value={geojson} onChange={(e) => setGeojson(e.target.value)} placeholder='{"type":"Polygon","coordinates":[...]}' className="font-mono text-xs" aria-label="GeoJSON" />
         <div><Button type="button" variant="secondary" disabled={busy !== null || !geojson.trim()}
-          onClick={() => { if (!data.geography.boundary || window.confirm("Replace the current boundary?")) submitGeojson(); }}>Save GeoJSON boundary</Button></div>
+          onClick={() => void replaceOk().then((yes) => { if (yes) submitGeojson(); })}>Save GeoJSON boundary</Button></div>
       </div>
+      {dialog}
       <p className="mt-4 text-xs text-muted-foreground">Location data © OpenStreetMap contributors · Powered by Geoapify</p>
     </Panel>
   );

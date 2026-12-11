@@ -1,5 +1,5 @@
 /** Server-only Geoapify client (geocoding autocomplete, Places discovery, place geometry). */
-import { primaryKindFor, type PrimaryKind } from "./market-manager-rules";
+import { bbox, pointInShape, primaryKindFor, type PrimaryKind } from "./market-manager-rules";
 
 const BASE = "https://api.geoapify.com";
 
@@ -64,13 +64,32 @@ export async function nearbyCommunities(lng: number, lat: number, meters: number
   return places(data.features);
 }
 
-export async function neighborhoodsWithin(placeId: string): Promise<GeoPlace[]> {
-  const data = (await call("/v2/places", {
-    categories: "populated_place.suburb,populated_place.neighbourhood,populated_place.quarter,populated_place.district,populated_place.subdistrict,populated_place.borough",
-    filter: `place:${placeId}`, limit: "100",
-  })) as { features?: { properties?: Props }[] };
-  return places(data.features).sort((a, b) => a.name.localeCompare(b.name));
+/**
+ * Neighborhoods/districts inside a city: every populated_place sub-category, queried both by the
+ * place's boundary and by its outline's bounding box (merged), kept only when inside the outline.
+ * Cities, towns and villages are communities, not neighborhoods, so they are dropped.
+ */
+export async function neighborhoodsWithin(placeId: string, lng: number | null = null, lat: number | null = null): Promise<GeoPlace[]> {
+  const outline = await placeOutline(placeId).catch(() => null);
+  const box = outline ? bbox(outline) : null;
+  const area = box ? `rect:${box[0]},${box[3]},${box[2]},${box[1]}` : lng !== null && lat !== null ? `circle:${lng},${lat},4000` : null;
+  // The generic category and the explicit sub-categories return different sets, so both are queried.
+  const cats = ["populated_place", "populated_place.suburb,populated_place.neighbourhood,populated_place.quarter,populated_place.district,populated_place.subdistrict,populated_place.borough"];
+  const q = (filter: string, categories: string) =>
+    (call("/v2/places", { categories, filter, limit: "500" }).catch(() => ({ features: [] })) as Promise<{ features?: { properties?: Props }[] }>).then((r) => places(r.features));
+  const [inside, nearby] = await Promise.all([
+    Promise.all(cats.map((c) => q(`place:${placeId}`, c))).then((r) => r.flat()),
+    area ? Promise.all(cats.map((c) => q(area, c))).then((r) => r.flat()) : Promise.resolve([] as GeoPlace[]),
+  ]);
+  // Geoapify's place filter also returns adjoining municipalities tagged as suburbs, so every result must sit inside the outline.
+  const seen = new Set<string>();
+  const key = (p: GeoPlace) => p.name.toLowerCase();
+  return [...inside, ...nearby]
+    .filter((p) => (!outline || pointInShape(p.lng, p.lat, outline)) && !COMMUNITY_CATS.has(p.category) && !seen.has(key(p)) && (seen.add(key(p)), true))
+    .sort((x, y) => x.name.localeCompare(y.name));
 }
+
+const COMMUNITY_CATS = new Set(["city", "town", "village"]);
 
 /** Polygon/MultiPolygon outline of a place, or null when Geoapify has only a point. */
 export async function placeOutline(placeId: string): Promise<unknown> {

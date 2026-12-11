@@ -49,7 +49,7 @@ export function ListingEditorModal({ slug, onClose }: { slug: string; onClose: (
   useEffect(() => { if (initial) setDraft(structuredClone(initial)); }, [initial]);
   const dirty = Boolean(draft && initial && JSON.stringify(draft) !== JSON.stringify(initial));
 
-  useBlocker({ shouldBlockFn: () => dirty && !window.confirm("Discard unsaved listing changes?"), enableBeforeUnload: () => dirty });
+  const blocker = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: () => dirty, withResolver: true });
 
   const mutation = useMutation({
     mutationFn: async (d: Draft) => {
@@ -222,6 +222,18 @@ export function ListingEditorModal({ slug, onClose }: { slug: string; onClose: (
           </Button>
         </footer>
       </DialogContent>
+      <AlertDialog open={blocker.status === "blocked"} onOpenChange={(o) => { if (!o && blocker.status === "blocked") blocker.reset(); }}>
+        <AlertDialogContent className="theme-command text-foreground">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogDescription>Your edits to this listing have not been saved.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { if (blocker.status === "blocked") blocker.reset(); }}>Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (blocker.status === "blocked") blocker.proceed(); }}>Discard changes</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <AlertDialogContent className="theme-command text-foreground">
           <AlertDialogHeader>

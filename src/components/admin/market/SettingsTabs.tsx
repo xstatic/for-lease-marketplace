@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MarketLogo } from "@/components/MarketLogo";
-import { setMarketplaceStatus, updateMarketplace, type MarketConfig } from "@/lib/market-manager.functions";
+import { recheckMarketDomain, setMarketplaceStatus, updateMarketplace, type MarketConfig } from "@/lib/market-manager.functions";
 import { MARKET_STATUSES, marketStatusLabel, type MarketStatus } from "@/lib/market-manager-rules";
 
 export function Panel({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
@@ -88,16 +88,7 @@ export function GeneralTab({ data }: { data: MarketConfig }) {
         <ul role="alert" className="mt-3 grid gap-1 text-sm text-destructive">{blockers.map((b) => <li key={b}>• {b}</li>)}</ul>
       )}
     </Panel>
-    <Panel title="Domains" note="DNS, hosting connection and Resend domain verification are configured manually outside this app.">
-      <ul className="grid gap-1 text-sm">
-        {data.domains.map((d) => <li key={d.hostname} className="flex justify-between gap-3"><span>{d.hostname}</span><span className="text-muted-foreground capitalize">{d.role}</span></li>)}
-      </ul>
-      {primary && <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
-        <li>Connect {primary} (and www.{primary}) to the published app in Project settings → Domains.</li>
-        <li>Verify {primary} as a sending domain in Resend.</li>
-        <li>Confirm the Email tab sender uses @{primary}.</li>
-      </ol>}
-    </Panel>
+    <DomainsPanel data={data} primary={primary ?? null} />
   </>;
 }
 
@@ -149,6 +140,49 @@ export function SeoTab({ data }: { data: MarketConfig }) {
         <label className={field}>Title <span className="text-xs text-muted-foreground">{title.length}/70</span><Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={70} /></label>
         <label className={field}>Description <span className="text-xs text-muted-foreground">{desc.length}/170</span><Textarea value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={170} rows={3} /></label>
       </SaveForm>
+    </Panel>
+  );
+}
+
+function DomainsPanel({ data, primary }: { data: MarketConfig; primary: string | null }) {
+  const recheck = useServerFn(recheckMarketDomain);
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = async (hostname: string) => {
+    if (busy) return;
+    setBusy(hostname);
+    try {
+      const r = await recheck({ data: { slug: data.market.slug, hostname } });
+      if ("error" in r) toast.error(r.error);
+      else if (r.ok) toast.success(`${hostname} is Provisioned`);
+      else toast.warning(`${hostname} is Unprovisioned: ${r.message ?? "check failed"}`);
+      await router.invalidate();
+    } catch { toast.error("Domain check could not be completed"); } finally { setBusy(null); }
+  };
+  return (
+    <Panel title="Domains" note="Provisioned means the domain answers over secure HTTPS, without redirecting elsewhere, and is serving this marketplace. Prelaunch and Live require a fresh successful check of the primary domain.">
+      <ul className="divide-y divide-border rounded-lg border border-border text-sm">
+        {data.domains.map((d) => {
+          const ok = d.verification_status === "provisioned";
+          return (
+            <li key={d.hostname} className="grid gap-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <span className="min-w-0">
+                <span className="block truncate">{d.hostname} <span className="text-xs capitalize text-muted-foreground">· {d.role}</span></span>
+                <span className="block text-xs text-muted-foreground">{d.last_checked_at ? `Checked ${new Date(d.last_checked_at).toLocaleString()}` : "Not checked yet"}{!ok && d.verification_error ? ` · ${d.verification_error}` : ""}</span>
+              </span>
+              <span className="flex items-center gap-2">
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ok ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{ok ? "Provisioned" : "Unprovisioned"}</span>
+                {d.role !== "reserved" && <Button type="button" size="sm" variant="secondary" disabled={busy !== null} onClick={() => void run(d.hostname)}>{busy === d.hostname ? "Checking…" : "Recheck Domain"}</Button>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {primary && <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+        <li>Connect {primary} (and www.{primary}) to the published app in Project settings → Domains.</li>
+        <li>Verify {primary} as a sending domain in Resend.</li>
+        <li>Confirm the Email tab sender uses @{primary}.</li>
+      </ol>}
     </Panel>
   );
 }

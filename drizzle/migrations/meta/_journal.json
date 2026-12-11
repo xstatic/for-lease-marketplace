@@ -141,6 +141,13 @@
       "when": 1797012830694,
       "tag": "0019_gate3b_uat_outline_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797016691976,
+      "tag": "0020_domain_verification_status",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 39 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 40 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -398,5 +398,12 @@ BEGIN
     RAISE EXCEPTION 'FAIL 39f: listing outside uploaded boundary accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
 
-  RAISE EXCEPTION 'ALL 39 CHECKS PASSED (rolled back, no data kept)';
+  -- 40. domain verification state is server-only and limited to Provisioned/Unprovisioned
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.market_domains'::regclass)
+     OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='market_domains')
+     THEN RAISE EXCEPTION 'FAIL 40a: domain verification reachable from browsers'; END IF;
+  BEGIN UPDATE public.market_domains SET verification_status = 'verified' WHERE market_id = dab; RAISE EXCEPTION 'FAIL 40b: unknown verification status accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  RAISE EXCEPTION 'ALL 40 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;

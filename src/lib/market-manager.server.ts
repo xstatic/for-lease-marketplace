@@ -4,6 +4,8 @@ import { adminSessionFromCookie } from "./domain-session.server";
 import { requireManagementHost } from "./management.server";
 import { geographicMarketName } from "./market-names";
 import * as geo from "./geoapify.server";
+import { verifyMarketDomains } from "./domain-verify.server";
+import { isFreshVerification, isVerifiableHostname } from "./domain-verify-rules";
 import {
   DEFAULT_RADIUS_MILES, displayNameFromDomain, milesToMeters, normalizeDomain, slugFromDomain, slugify,
   screenDiscovery, toMultiPolygon, transitionBlockers, type MarketStatus, type PrimaryKind,
@@ -46,7 +48,9 @@ export async function listMarkets() {
 export async function createMarket(domainInput: string) {
   const domain = normalizeDomain(domainInput);
   if (!domain) return { error: "Enter a valid domain, for example orlandoforlease.com" } as const;
-  const { data: taken } = await supabaseAdmin.from("market_domains").select("hostname").in("hostname", [domain, `www.${domain}`]);
+  const www = `www.${domain}`;
+  if (!isVerifiableHostname(domain) || !isVerifiableHostname(www)) return { error: "Enter a valid public domain" } as const;
+  const { data: taken } = await supabaseAdmin.from("market_domains").select("hostname").in("hostname", [domain, www]);
   if (taken?.length) return { error: "That domain is already assigned to a marketplace" } as const;
   const base = slugFromDomain(domain);
   const { data: slugs } = await supabaseAdmin.from("markets").select("slug").like("slug", `${base}%`);
@@ -59,12 +63,23 @@ export async function createMarket(domainInput: string) {
     email_from_name: name, email_from_address: `no-reply@${domain}`, discovery_radius_miles: DEFAULT_RADIUS_MILES,
   }).select("id, slug").single();
   if (error || !m) return { error: "Marketplace could not be created" } as const;
-  const { error: dErr } = await supabaseAdmin.from("market_domains").insert({ hostname: domain, market_id: m.id, role: "primary" });
+  const { error: dErr } = await supabaseAdmin.from("market_domains").insert([
+    { hostname: domain, market_id: m.id, role: "primary" }, { hostname: www, market_id: m.id, role: "redirect" },
+  ]);
   if (dErr) {
     await supabaseAdmin.from("markets").delete().eq("id", m.id);
     return { error: "Domain could not be assigned" } as const;
   }
-  return { slug: m.slug } as const;
+  // Creation never depends on the result; it only records Provisioned / Unprovisioned.
+  const checks = await verifyMarketDomains(m.id).catch(() => []);
+  return { slug: m.slug, provisioned: checks.find((c) => c.hostname === domain)?.ok === true } as const;
+}
+
+export async function recheckDomain(slug: string, hostname: string) {
+  const m = await marketBySlug(slug);
+  const [c] = await verifyMarketDomains(m.id, hostname.toLowerCase());
+  if (!c) return { error: "Domain not found for this marketplace" } as const;
+  return { ok: c.ok, message: c.error } as const;
 }
 
 async function marketBySlug(slug: string) {
@@ -86,7 +101,7 @@ async function geography(id: string): Promise<Geography> {
 export async function marketDetail(slug: string) {
   const m = await marketBySlug(slug);
   const [{ data: domains }, g] = await Promise.all([
-    supabaseAdmin.from("market_domains").select("hostname, role").eq("market_id", m.id).order("role"),
+    supabaseAdmin.from("market_domains").select("hostname, role, verification_status, verified_at, last_checked_at, verification_error").eq("market_id", m.id).order("role"),
     geography(m.id),
   ]);
   return { market: { ...m, geographic_name: geographicMarketName(m.display_name) }, domains: domains ?? [], geography: g };
@@ -108,11 +123,18 @@ export async function updateMarket(slug: string, patch: MarketPatch) {
 export async function setStatus(slug: string, target: MarketStatus) {
   const m = await marketBySlug(slug);
   const [domain, g] = await Promise.all([primaryDomains([m.id]).then((d) => d.get(m.id) ?? null), geography(m.id)]);
+  // Prelaunch/Live need a fresh, successful check of the primary domain, run now.
+  let verified = false;
+  if (domain && target !== m.status && (target === "prelaunch" || target === "live")) {
+    const [c] = await verifyMarketDomains(m.id, domain).catch(() => []);
+    const { data: row } = await supabaseAdmin.from("market_domains").select("verified_at").eq("hostname", domain).maybeSingle();
+    verified = c?.ok === true && isFreshVerification(row?.verified_at ?? null, Date.now());
+  }
   const blockers = transitionBlockers(target, {
     status: m.status, kind: m.kind, displayName: m.display_name, primaryDomain: domain,
     emailFromName: m.email_from_name, emailFromAddress: m.email_from_address,
     hasBoundary: g.boundary !== null, hasPrimaryLocation: g.primary !== null,
-    seoTitle: m.seo_title, seoDescription: m.seo_description,
+    seoTitle: m.seo_title, seoDescription: m.seo_description, primaryDomainVerified: verified,
   });
   if (blockers.length) return { error: "Status not changed", blockers } as const;
   const { error } = await supabaseAdmin.from("markets").update({ status: target }).eq("id", m.id);
@@ -154,11 +176,12 @@ export async function discover(slug: string, kind: "community" | "neighborhood",
       primaryPlaceId: data.primary_location_place_id, primaryName: data.primary_location_kind === "city" ? m.primary_location_name : null }) } as const;
   }
   if (!parentId) return { error: "Choose a city or community", results: [] } as const;
-  const { data: parent } = await supabaseAdmin.from("market_locations").select("place_id, name, location").eq("id", parentId).eq("market_id", m.id).eq("kind", "community").maybeSingle();
+  const { data: parent } = await supabaseAdmin.from("market_locations").select("id, place_id, name").eq("id", parentId).eq("market_id", m.id).eq("kind", "community").maybeSingle();
   if (!parent) return { error: "City or community not found", results: [] } as const;
   if (!parent.place_id) return { error: "This community was added manually, so it cannot be searched. Add its neighborhoods by bulk paste.", results: [] } as const;
   const communities = await existing(m.id, "community");
-  const raw = await geo.neighborhoodsWithin(parent.place_id);
+  const loc = (await geography(m.id)).locations.find((l) => l.id === parent.id);
+  const raw = await geo.neighborhoodsWithin(parent.place_id, loc?.lng ?? null, loc?.lat ?? null);
   return { results: screenDiscovery(raw, { existing: await existing(m.id, "neighborhood"), parentId,
     skipNames: [parent.name, ...communities.map((c) => c.name)] }) } as const;
 }

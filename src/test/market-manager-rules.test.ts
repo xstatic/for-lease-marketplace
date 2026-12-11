@@ -5,7 +5,7 @@ import { isManagementPathAllowed } from "@/lib/market-rules";
 const ready: ReadinessFacts = {
   status: "draft", kind: "regional", displayName: "Orlando For Lease", primaryDomain: "orlandoforlease.com",
   emailFromName: "Orlando For Lease", emailFromAddress: "no-reply@orlandoforlease.com",
-  hasBoundary: true, hasPrimaryLocation: true, seoTitle: "Orlando For Lease", seoDescription: "Rentals in Orlando",
+  hasBoundary: true, hasPrimaryLocation: true, seoTitle: "Orlando For Lease", seoDescription: "Rentals in Orlando", primaryDomainVerified: true,
 };
 
 describe("market manager rules", () => {
@@ -23,6 +23,9 @@ describe("market manager rules", () => {
     expect(transitionBlockers("prelaunch", { ...ready, emailFromAddress: "no-reply@other.com" })).toContain("Email sender address must use the marketplace domain");
     expect(transitionBlockers("live", { ...ready, seoTitle: null })).toContain("SEO title and description are required to go Live");
     expect(transitionBlockers("prelaunch", { ...ready, seoTitle: null })).toEqual([]);
+    expect(transitionBlockers("prelaunch", { ...ready, primaryDomainVerified: false }).join()).toMatch(/not provisioned/);
+    expect(transitionBlockers("live", { ...ready, primaryDomainVerified: false }).join()).toMatch(/not provisioned/);
+    expect(transitionBlockers("suspended", { ...ready, primaryDomainVerified: false })).toEqual([]);
   });
   it("archived only returns to Being Provisioned; FLM is not managed", () => {
     expect(transitionBlockers("live", { ...ready, status: "archived" })).not.toEqual([]);
@@ -80,5 +83,16 @@ describe("discovery screening", () => {
   it("skips names that are cities in the marketplace", () => {
     const r = screenDiscovery(results, { existing: [], parentId: "c", skipNames: ["Port Orange", "Holly Hill"] });
     expect(r.map((x) => x.name)).toEqual(["Daytona Beach", "Ormond Beach"]);
+  });
+});
+
+import { bbox, pointInShape } from "@/lib/market-manager-rules";
+describe("neighborhood containment", () => {
+  const sq = { type: "Polygon", coordinates: [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]], [[1, 1], [2, 1], [2, 2], [1, 2], [1, 1]]] };
+  it("keeps points inside the outline and outside holes", () => {
+    expect(pointInShape(3, 3, sq)).toBe(true);
+    expect(pointInShape(1.5, 1.5, sq)).toBe(false);
+    expect(pointInShape(5, 5, sq)).toBe(false);
+    expect(bbox(sq)).toEqual([0, 0, 4, 4]);
   });
 });

@@ -57,6 +57,14 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
   const hostname = hostnameFromUrl(request.url);
   const { role, redirectToHost, market } = await lookupHost(hostname);
   if (role === null) return next(); // unknown host: routes answer 404
+  // Domain verification probe: answers before lifecycle gates (works while Being Provisioned) with an
+  // HMAC proof only the server that knows this host's market id can produce; reveals no market data.
+  const vr = await import("./lib/domain-verify-rules");
+  if (url.pathname === vr.VERIFY_PATH && market?.kind === "regional" && role !== "reserved") {
+    const nonce = url.searchParams.get("n");
+    if (!vr.validNonce(nonce)) return new Response(JSON.stringify({ ok: false }), { status: 400, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify({ ok: true, proof: await vr.verificationProof(market.id, hostname, nonce) }), { status: 200, headers: { "content-type": "application/json" } });
+  }
   if (market?.kind === "management" && role === "primary" && !isManagementPathAllowed(url.pathname)) {
     return htmlPage(404, "Not found", "This page doesn't exist.");
   }

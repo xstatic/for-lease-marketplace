@@ -573,24 +573,36 @@ export type Database = {
         Row: {
           created_at: string
           hostname: string
+          last_checked_at: string | null
           market_id: string
           redirect_to_host: string | null
           role: Database["public"]["Enums"]["domain_role"]
+          verification_error: string | null
+          verification_status: string
+          verified_at: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           hostname: string
+          last_checked_at?: string | null
           market_id: string
           redirect_to_host?: string | null
           role?: Database["public"]["Enums"]["domain_role"]
+          verification_error?: string | null
+          verification_status?: string
+          verified_at?: string | null
         }
         Update: {
           created_at?: string
           hostname?: string
+          last_checked_at?: string | null
           market_id?: string
           redirect_to_host?: string | null
           role?: Database["public"]["Enums"]["domain_role"]
+          verification_error?: string | null
+          verification_status?: string
+          verified_at?: string | null
         }
         Relationships: [
           {

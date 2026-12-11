@@ -57,6 +57,10 @@ export const setMarketplaceStatus = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ slug, status: z.enum(MARKET_STATUSES) }).parse(d))
   .handler(async ({ data }) => (await admin()).setStatus(data.slug, data.status));
 
+export const recheckMarketDomain = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ slug, hostname: z.string().trim().min(4).max(253) }).parse(d))
+  .handler(async ({ data }) => (await admin()).recheckDomain(data.slug, data.hostname));
+
 export const searchPrimaryLocation = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ text: z.string().trim().min(2).max(100) }).parse(d))
   .handler(async ({ data }) => {
