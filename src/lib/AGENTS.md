@@ -21,3 +21,5 @@
 - Neighborhood uniqueness is per parent (`market_id, kind, parent, slug`); discovery/import screening lives in `screenDiscovery`. Why: same names under different cities, no duplicate imports.
 - Geography components ignore responses after unmount and the config page remounts per marketplace (`key` = slug). Why: switching marketplaces must not leak state or late API results.
 
+- Domain provisioning is checked by `domain-verify.server.ts`: public hostname only, DNS-over-HTTPS must return only public addresses, HTTPS with runtime certificate validation, `redirect: "manual"` (any 3xx fails), and an HMAC proof (key = market id, over host + nonce) from `VERIFY_PATH`, answered in `src/start.ts` before lifecycle gates. Creation records the result but never blocks; Prelaunch/Live run a fresh primary check inside `setStatus`. Why: verify DNS, TLS and correct marketplace without SSRF or leaking market ids.
+- Confirmations use `useConfirm` (`components/admin/ConfirmDialog.tsx`), never `window.confirm`; native selects get the global chevron rule at the end of `src/styles.css`. Why: owner UI standard.
