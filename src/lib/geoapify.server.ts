@@ -35,7 +35,7 @@ export async function autocompletePlaces(text: string): Promise<PrimaryPlace[]> 
   return (data.results ?? []).flatMap((r) => {
     const lat = num(r["lat"]), lng = num(r["lon"]), id = str(r["place_id"]);
     const type = str(r["result_type"]);
-    const kind = primaryKindFor(type, str(r["category"]));
+    const kind = primaryKindFor(type, str(r["category"]), Boolean(str(r["street"]) || str(r["city"])));
     const name = (type === "city" ? str(r["city"]) : type === "county" ? str(r["county"]) : "") || str(r["name"]) || str(r["formatted"]);
     return kind === null || lat === null || lng === null || !id || !name ? [] : [{ placeId: id, name, lat, lng, detail: str(r["formatted"]), category: kind, distanceMiles: null, kind }];
   });

@@ -103,11 +103,11 @@ export function toMultiPolygon(input: unknown): { type: "MultiPolygon"; coordina
 export type PrimaryKind = "city" | "county" | "region";
 
 /** Geoapify result_type → Primary Location kind; null for addresses, streets, POIs etc. */
-export function primaryKindFor(resultType: string, category: string): PrimaryKind | null {
+export function primaryKindFor(resultType: string, category: string, insideLocality = false): PrimaryKind | null {
   if (resultType === "city") return "city";
   if (resultType === "county") return "county";
-  // Named regions (e.g. the Florida Keys archipelago) come back as uncategorised amenities.
-  if (resultType === "amenity" && !category) return "region";
+  // Named regions (e.g. the Florida Keys archipelago) come back as uncategorised amenities with no street or city.
+  if (resultType === "amenity" && !category && !insideLocality) return "region";
   if (resultType === "state") return "region";
   return null;
 }

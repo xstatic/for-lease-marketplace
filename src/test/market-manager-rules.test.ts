@@ -54,6 +54,7 @@ describe("Primary Location kinds", () => {
   it("rejects streets and businesses", () => {
     expect(primaryKindFor("street", "")).toBeNull();
     expect(primaryKindFor("amenity", "education.college")).toBeNull();
+    expect(primaryKindFor("amenity", "", true)).toBeNull();
   });
 });
 

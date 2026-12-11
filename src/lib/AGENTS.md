@@ -17,3 +17,7 @@
 - Cities/communities and neighborhoods/districts live in `market_locations` (`kind`, neighborhood `parent_id` must be a community in the same market); `market_local_areas` and the term "Local Area" are retired. Why: owner terminology and explicit parent associations.
 - Status changes are validated by `transitionBlockers` in `market-manager-rules.ts`; draft displays as "Being Provisioned" via `marketStatusLabel`. Why: simple transition validation instead of a readiness UI.
 - Geoapify is called only from `geoapify.server.ts` with `GEOAPIFY_API_KEY`; boundary previews reuse `ListingMap` (MapLibre) with its `boundary` prop. Why: one map stack, key stays server-side.
+- A city Primary Location is also the marketplace's `is_primary` community row (set atomically by `admin_set_primary_place`); counties discover cities via the Boundaries API, regions rely on GeoJSON. Why: one record per place and a neighborhood parent without duplicates.
+- Neighborhood uniqueness is per parent (`market_id, kind, parent, slug`); discovery/import screening lives in `screenDiscovery`. Why: same names under different cities, no duplicate imports.
+- Geography components ignore responses after unmount and the config page remounts per marketplace (`key` = slug). Why: switching marketplaces must not leak state or late API results.
+

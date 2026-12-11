@@ -108,4 +108,5 @@
 - [x] Boundary generation from community outlines + GeoJSON fallback, MapLibre preview
 - [x] "Local Area" retired (market_locations); FLM tile brand headings; sidebar chevron spacing
 - [x] 38-check database suite + automated tests
+- [x] UAT fixes: City/County/Region search, county-wide discovery, unchecked results, no duplicates, primary city as parent, outlines recovered, Primary-based boundaries, per-parent neighborhood names, marketplace switch reset; 39-check suite
 - [ ] Owner UAT (signed-in Master Admin)
