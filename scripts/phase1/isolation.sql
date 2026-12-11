@@ -350,6 +350,9 @@ BEGIN
   BEGIN PERFORM public.admin_upsert_market_location(mia, 'neighborhood', 'Iso Hood', 'iso-hood', lid, NULL, NULL, NULL, NULL, 'manual');
     RAISE EXCEPTION 'FAIL 38b: cross-market parent accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  -- isolate from live outlines so only the test shape counts
+  UPDATE public.markets SET primary_location_boundary = NULL WHERE id = dab;
+  UPDATE public.market_locations SET boundary = NULL WHERE market_id = dab AND id <> lid;
   PERFORM public.admin_generate_market_boundary(dab);
   IF NOT (SELECT extensions.ST_Covers(service_area, 'SRID=4326;POINT(-81.02 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
      OR (SELECT extensions.ST_Covers(service_area, 'SRID=4326;POINT(-81.2 29.21)'::extensions.geography) FROM public.markets WHERE id = dab)
