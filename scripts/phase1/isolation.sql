@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 38 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 39 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -357,5 +357,43 @@ BEGIN
   BEGIN PERFORM public.admin_set_market_boundary(dab, '{"type":"Point","coordinates":[0,0]}'::jsonb); RAISE EXCEPTION 'FAIL 38d: point boundary accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
 
-  RAISE EXCEPTION 'ALL 38 CHECKS PASSED (rolled back, no data kept)';
+  -- 39. Gate 3B UAT: Primary Location city is one community row; same neighborhood name allowed under different parents;
+  --     Primary-only boundaries generate; generated and uploaded boundaries are enforced for listings
+  IF has_function_privilege('authenticated', 'public.admin_set_primary_place(uuid,text,text,text,double precision,double precision,integer,jsonb,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.admin_set_location_outline(uuid,uuid,text,jsonb)', 'EXECUTE')
+     THEN RAISE EXCEPTION 'FAIL 39a: new geography helpers reachable from browsers'; END IF;
+  PERFORM public.admin_set_primary_place(dab, 'Iso Town', 'iso-place', 'city', -81.02, 29.21, 25, NULL, 'iso-town');
+  IF (SELECT count(*) FROM public.market_locations WHERE market_id = dab AND slug = 'iso-town' AND kind = 'community') <> 1
+     OR NOT (SELECT is_primary FROM public.market_locations WHERE id = lid)
+     THEN RAISE EXCEPTION 'FAIL 39b: Primary Location city duplicated or not marked'; END IF;
+  PERFORM public.admin_upsert_market_location(dab, 'community', 'Iso Other', 'iso-other', NULL, NULL, NULL, NULL, NULL, 'manual');
+  PERFORM public.admin_upsert_market_location(dab, 'neighborhood', 'Downtown', 'downtown', lid, NULL, NULL, NULL, NULL, 'manual');
+  PERFORM public.admin_upsert_market_location(dab, 'neighborhood', 'Downtown', 'downtown',
+    (SELECT id FROM public.market_locations WHERE market_id = dab AND slug = 'iso-other'), NULL, NULL, NULL, NULL, 'manual');
+  IF (SELECT count(*) FROM public.market_locations WHERE market_id = dab AND kind = 'neighborhood' AND slug = 'downtown'
+      AND parent_id IN (lid, (SELECT id FROM public.market_locations WHERE market_id = dab AND slug = 'iso-other'))) <> 2
+     THEN RAISE EXCEPTION 'FAIL 39c: same neighborhood name under two parents rejected'; END IF;
+  UPDATE public.market_locations SET include_in_boundary = false WHERE market_id = dab AND kind = 'community';
+  UPDATE public.market_locations SET boundary = NULL WHERE market_id = dab AND kind = 'community' AND NOT is_primary;
+  PERFORM public.admin_set_primary_place(dab, 'Iso Town', 'iso-place', 'city', -81.02, 29.21, 25,
+    '{"type":"Polygon","coordinates":[[[-81.1,29.1],[-80.9,29.1],[-80.9,29.3],[-81.1,29.3],[-81.1,29.1]]]}'::jsonb, 'iso-town');
+  UPDATE public.market_locations SET boundary = NULL WHERE market_id = dab;
+  IF public.admin_generate_market_boundary(dab) <> 1 THEN RAISE EXCEPTION 'FAIL 39d: Primary-only boundary not generated'; END IF;
+  INSERT INTO public.listings (market_id, category, street_address, city, state, postal_code, slug, location)
+    VALUES (dab, 'residential', '39 Inside St', 'Daytona Beach', 'FL', '32118', '', 'SRID=4326;POINT(-81.0 29.2)');
+  BEGIN
+    INSERT INTO public.listings (market_id, category, street_address, city, state, postal_code, slug, location)
+      VALUES (dab, 'residential', '39 Outside St', 'Deland', 'FL', '32720', '', 'SRID=4326;POINT(-81.3 29.03)');
+    RAISE EXCEPTION 'FAIL 39e: listing outside generated boundary accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM public.admin_set_market_boundary(dab, '{"type":"Polygon","coordinates":[[[-81.4,29.0],[-81.2,29.0],[-81.2,29.1],[-81.4,29.1],[-81.4,29.0]]]}'::jsonb);
+  INSERT INTO public.listings (market_id, category, street_address, city, state, postal_code, slug, location)
+    VALUES (dab, 'residential', '39 Upload St', 'Deland', 'FL', '32720', '', 'SRID=4326;POINT(-81.3 29.03)');
+  BEGIN
+    INSERT INTO public.listings (market_id, category, street_address, city, state, postal_code, slug, location)
+      VALUES (dab, 'residential', '39 Old St', 'Daytona Beach', 'FL', '32118', '', 'SRID=4326;POINT(-81.0 29.2)');
+    RAISE EXCEPTION 'FAIL 39f: listing outside uploaded boundary accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  RAISE EXCEPTION 'ALL 39 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;

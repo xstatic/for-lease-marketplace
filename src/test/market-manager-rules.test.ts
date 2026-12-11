@@ -42,3 +42,42 @@ describe("market manager rules", () => {
     expect(toMultiPolygon({ type: "Point", coordinates: [0, 0] })).toBeNull();
   });
 });
+
+import { primaryKindFor, screenDiscovery } from "@/lib/market-manager-rules";
+
+describe("Primary Location kinds", () => {
+  it("accepts cities, counties and the Florida Keys region", () => {
+    expect(primaryKindFor("city", "administrative")).toBe("city");
+    expect(primaryKindFor("county", "administrative")).toBe("county");
+    expect(primaryKindFor("amenity", "")).toBe("region");
+  });
+  it("rejects streets and businesses", () => {
+    expect(primaryKindFor("street", "")).toBeNull();
+    expect(primaryKindFor("amenity", "education.college")).toBeNull();
+  });
+});
+
+describe("discovery screening", () => {
+  const results = [
+    { placeId: "p1", name: "Daytona Beach" }, { placeId: "p2", name: "Holly Hill" },
+    { placeId: "p3", name: "Ormond Beach" }, { placeId: "p4", name: "Port Orange" },
+  ];
+  it("drops the Primary Location by place or by name", () => {
+    const byName = screenDiscovery(results, { existing: [], parentId: null, primaryName: "Daytona Beach" });
+    expect(byName.map((r) => r.name)).not.toContain("Daytona Beach");
+    const byPlace = screenDiscovery(results, { existing: [], parentId: null, primaryPlaceId: "p1" });
+    expect(byPlace.map((r) => r.name)).not.toContain("Daytona Beach");
+  });
+  it("marks already imported places so they are not imported twice", () => {
+    const r = screenDiscovery(results, { existing: [{ place_id: "p2", slug: "x", parent_id: null }, { place_id: null, slug: "ormond-beach", parent_id: null }], parentId: null });
+    expect(r.filter((x) => x.known).map((x) => x.name)).toEqual(["Holly Hill", "Ormond Beach"]);
+  });
+  it("allows the same neighborhood name under a different parent", () => {
+    const r = screenDiscovery([{ placeId: "n1", name: "Downtown" }], { existing: [{ place_id: null, slug: "downtown", parent_id: "cityA" }], parentId: "cityB" });
+    expect(r[0]?.known).toBe(false);
+  });
+  it("skips names that are cities in the marketplace", () => {
+    const r = screenDiscovery(results, { existing: [], parentId: "c", skipNames: ["Port Orange", "Holly Hill"] });
+    expect(r.map((x) => x.name)).toEqual(["Daytona Beach", "Ormond Beach"]);
+  });
+});

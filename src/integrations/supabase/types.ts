@@ -643,6 +643,8 @@ export type Database = {
           boundary: unknown
           created_at: string
           id: string
+          include_in_boundary: boolean
+          is_primary: boolean
           kind: string
           location: unknown
           market_id: string
@@ -658,6 +660,8 @@ export type Database = {
           boundary?: unknown
           created_at?: string
           id?: string
+          include_in_boundary?: boolean
+          is_primary?: boolean
           kind?: string
           location?: unknown
           market_id: string
@@ -672,6 +676,8 @@ export type Database = {
           boundary?: unknown
           created_at?: string
           id?: string
+          include_in_boundary?: boolean
+          is_primary?: boolean
           kind?: string
           location?: unknown
           market_id?: string
@@ -786,6 +792,8 @@ export type Database = {
           is_active: boolean
           kind: Database["public"]["Enums"]["market_kind"]
           primary_location: unknown
+          primary_location_boundary: unknown
+          primary_location_kind: string | null
           primary_location_name: string | null
           primary_location_place_id: string | null
           seo_description: string | null
@@ -808,6 +816,8 @@ export type Database = {
           is_active?: boolean
           kind?: Database["public"]["Enums"]["market_kind"]
           primary_location?: unknown
+          primary_location_boundary?: unknown
+          primary_location_kind?: string | null
           primary_location_name?: string | null
           primary_location_place_id?: string | null
           seo_description?: string | null
@@ -829,6 +839,8 @@ export type Database = {
           is_active?: boolean
           kind?: Database["public"]["Enums"]["market_kind"]
           primary_location?: unknown
+          primary_location_boundary?: unknown
+          primary_location_kind?: string | null
           primary_location_name?: string | null
           primary_location_place_id?: string | null
           seo_description?: string | null
@@ -1032,6 +1044,15 @@ export type Database = {
         }
         Returns: string
       }
+      admin_set_location_outline: {
+        Args: {
+          _boundary: Json
+          _id: string
+          _market: string
+          _place_id: string
+        }
+        Returns: undefined
+      }
       admin_set_market_boundary: {
         Args: { _geojson: Json; _market: string }
         Returns: undefined
@@ -1044,6 +1065,20 @@ export type Database = {
           _name: string
           _place_id: string
           _radius: number
+        }
+        Returns: undefined
+      }
+      admin_set_primary_place: {
+        Args: {
+          _boundary: Json
+          _kind: string
+          _lat: number
+          _lng: number
+          _market: string
+          _name: string
+          _place_id: string
+          _radius: number
+          _slug: string
         }
         Returns: undefined
       }

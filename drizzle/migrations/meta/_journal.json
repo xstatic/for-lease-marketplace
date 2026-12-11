@@ -127,6 +127,20 @@
       "when": 1797006526949,
       "tag": "0017_market_service_area_multipolygon",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797012650302,
+      "tag": "0018_gate3b_uat_geography",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797012830694,
+      "tag": "0019_gate3b_uat_outline_recovery",
+      "breakpoints": true
     }
   ]
 }

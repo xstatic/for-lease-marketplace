@@ -6,7 +6,7 @@ import { geographicMarketName } from "./market-names";
 import * as geo from "./geoapify.server";
 import {
   DEFAULT_RADIUS_MILES, displayNameFromDomain, milesToMeters, normalizeDomain, slugFromDomain, slugify,
-  toMultiPolygon, transitionBlockers, type MarketStatus,
+  screenDiscovery, toMultiPolygon, transitionBlockers, type MarketStatus, type PrimaryKind,
 } from "./market-manager-rules";
 
 /** Management host + verified Master Admin session bound to that host's market. */
@@ -18,7 +18,7 @@ export async function requireCommandAdmin(request: Request) {
   return { host, session };
 }
 
-const COLS = "id, slug, display_name, brand_color, status, kind, email_from_name, email_from_address, seo_title, seo_description, primary_location_name, primary_location_place_id, discovery_radius_miles, created_at";
+const COLS = "id, slug, display_name, brand_color, status, kind, email_from_name, email_from_address, seo_title, seo_description, primary_location_name, primary_location_place_id, primary_location_kind, discovery_radius_miles, created_at";
 
 async function primaryDomains(ids: string[]) {
   if (!ids.length) return new Map<string, string>();
@@ -74,8 +74,8 @@ async function marketBySlug(slug: string) {
   return data;
 }
 
-export type GeoLocation = { id: string; kind: "community" | "neighborhood"; name: string; slug: string; parent_id: string | null; place_id: string | null; source: string; has_boundary: boolean; lng: number | null; lat: number | null };
-type Geography = { boundary: Json | null; primary: { lng: number; lat: number } | null; locations: GeoLocation[] };
+export type GeoLocation = { id: string; kind: "community" | "neighborhood"; name: string; slug: string; parent_id: string | null; place_id: string | null; source: string; has_boundary: boolean; is_primary: boolean; include_in_boundary: boolean; lng: number | null; lat: number | null };
+type Geography = { boundary: Json | null; primary: { lng: number; lat: number; kind: PrimaryKind | null; has_boundary: boolean } | null; locations: GeoLocation[] };
 
 async function geography(id: string): Promise<Geography> {
   const { data, error } = await supabaseAdmin.rpc("admin_market_geography", { _market: id });
@@ -120,31 +120,47 @@ export async function setStatus(slug: string, target: MarketStatus) {
   return { ok: true } as const;
 }
 
-export async function setPrimaryLocation(slug: string, place: { placeId: string; name: string; lat: number; lng: number } | null, radius: number) {
+export async function setPrimaryLocation(slug: string, place: { placeId: string; name: string; lat: number; lng: number; kind: PrimaryKind }, radius: number) {
   const m = await marketBySlug(slug);
-  const { error } = await supabaseAdmin.rpc("admin_set_primary_location", {
-    _market: m.id, _name: place?.name ?? null as unknown as string, _place_id: place?.placeId ?? null as unknown as string,
-    _lng: place?.lng ?? null as unknown as number, _lat: place?.lat ?? null as unknown as number, _radius: radius,
+  // Cities and counties carry an administrative outline; regions (e.g. Florida Keys) use the GeoJSON fallback.
+  let placeId = place.placeId, shape: unknown = null;
+  if (place.kind === "city") ({ placeId, shape } = await geo.communityOutline(place.placeId, place.name, place.lng, place.lat).then((r) => ({ placeId: r.placeId ?? place.placeId, shape: r.shape })));
+  else if (place.kind === "county") shape = await geo.placeOutline(place.placeId).catch(() => null);
+  const { error } = await supabaseAdmin.rpc("admin_set_primary_place", {
+    _market: m.id, _name: place.name, _place_id: placeId, _kind: place.kind, _lng: place.lng, _lat: place.lat,
+    _radius: radius, _boundary: shape as Json, _slug: slugify(place.name) || "primary",
   });
-  if (error) return { error: "Primary Location could not be saved" } as const;
-  return { ok: true } as const;
+  if (error) { console.error("set primary", error.message); return { error: "Primary Location could not be saved" } as const; }
+  return { ok: true, outline: shape !== null } as const;
 }
 
-export const searchCities = (text: string) => geo.autocompleteCities(text);
+export const searchPlaces = (text: string) => geo.autocompletePlaces(text);
+
+async function existing(marketId: string, kind: "community" | "neighborhood") {
+  const { data } = await supabaseAdmin.from("market_locations").select("place_id, slug, parent_id, name").eq("market_id", marketId).eq("kind", kind);
+  return data ?? [];
+}
 
 export async function discover(slug: string, kind: "community" | "neighborhood", parentId: string | null) {
   const m = await marketBySlug(slug);
   if (kind === "community") {
-    const { data } = await supabaseAdmin.from("markets").select("primary_location_place_id").eq("id", m.id).single();
+    const { data } = await supabaseAdmin.from("markets").select("primary_location_place_id, primary_location_kind").eq("id", m.id).single();
     const g = await geography(m.id);
     if (!g.primary || !data?.primary_location_place_id) return { error: "Set the Primary Location first", results: [] } as const;
-    return { results: await geo.nearbyCommunities(g.primary.lng, g.primary.lat, milesToMeters(m.discovery_radius_miles)) } as const;
+    const raw = data.primary_location_kind === "county"
+      ? await geo.countyCities(data.primary_location_place_id)
+      : await geo.nearbyCommunities(g.primary.lng, g.primary.lat, milesToMeters(m.discovery_radius_miles));
+    return { results: screenDiscovery(raw, { existing: await existing(m.id, "community"), parentId: null,
+      primaryPlaceId: data.primary_location_place_id, primaryName: data.primary_location_kind === "city" ? m.primary_location_name : null }) } as const;
   }
   if (!parentId) return { error: "Choose a city or community", results: [] } as const;
-  const { data: parent } = await supabaseAdmin.from("market_locations").select("place_id").eq("id", parentId).eq("market_id", m.id).eq("kind", "community").maybeSingle();
+  const { data: parent } = await supabaseAdmin.from("market_locations").select("place_id, name, location").eq("id", parentId).eq("market_id", m.id).eq("kind", "community").maybeSingle();
   if (!parent) return { error: "City or community not found", results: [] } as const;
   if (!parent.place_id) return { error: "This community was added manually, so it cannot be searched. Add its neighborhoods by bulk paste.", results: [] } as const;
-  return { results: await geo.neighborhoodsWithin(parent.place_id) } as const;
+  const communities = await existing(m.id, "community");
+  const raw = await geo.neighborhoodsWithin(parent.place_id);
+  return { results: screenDiscovery(raw, { existing: await existing(m.id, "neighborhood"), parentId,
+    skipNames: [parent.name, ...communities.map((c) => c.name)] }) } as const;
 }
 
 const dbMessage = (e: { code?: string; message?: string }, fallback: string) => (e.code === "23514" && e.message ? e.message : fallback);
@@ -152,22 +168,55 @@ const dbMessage = (e: { code?: string; message?: string }, fallback: string) => 
 export async function importLocations(slug: string, kind: "community" | "neighborhood", parentId: string | null,
   items: { placeId: string; name: string; lat: number; lng: number }[]) {
   const m = await marketBySlug(slug);
-  let outlines = 0;
-  for (let i = 0; i < items.length; i += 4) {
-    const batch = items.slice(i, i + 4);
-    const shapes = kind === "community" ? await Promise.all(batch.map((it) => geo.placeOutline(it.placeId).catch(() => null))) : batch.map(() => null);
+  const { data: mk } = await supabaseAdmin.from("markets").select("primary_location_place_id, primary_location_name, primary_location_kind").eq("id", m.id).single();
+  const fresh = screenDiscovery(items, { existing: await existing(m.id, kind), parentId: kind === "neighborhood" ? parentId : null,
+    primaryPlaceId: kind === "community" ? mk?.primary_location_place_id ?? null : null,
+    primaryName: kind === "community" && mk?.primary_location_kind === "city" ? mk.primary_location_name : null }).filter((i) => !i.known);
+  let outlines = 0, done = 0;
+  for (let i = 0; i < fresh.length; i += 4) {
+    const batch = fresh.slice(i, i + 4);
+    const shapes = kind === "community"
+      ? await Promise.all(batch.map((it) => geo.communityOutline(it.placeId, it.name, it.lng, it.lat).catch(() => ({ placeId: it.placeId, shape: null }))))
+      : batch.map((it) => ({ placeId: it.placeId, shape: null }));
     for (const [j, it] of batch.entries()) {
-      const shape = shapes[j] ?? null;
-      if (shape) outlines++;
+      const r = shapes[j] ?? { placeId: it.placeId, shape: null };
+      if (r.shape) outlines++;
       const { error } = await supabaseAdmin.rpc("admin_upsert_market_location", {
         _market: m.id, _kind: kind, _name: it.name, _slug: slugify(it.name) || it.placeId.slice(0, 12),
-        _parent: (kind === "neighborhood" ? parentId : null) as unknown as string, _place_id: it.placeId,
-        _lng: it.lng, _lat: it.lat, _boundary: shape as Json, _source: "geoapify",
+        _parent: (kind === "neighborhood" ? parentId : null) as unknown as string, _place_id: r.placeId ?? it.placeId,
+        _lng: it.lng, _lat: it.lat, _boundary: r.shape as Json, _source: "geoapify",
       });
-      if (error) return { error: dbMessage(error, "Import failed"), imported: i + j } as const;
+      if (error) return { error: dbMessage(error, "Import failed"), imported: done } as const;
+      done++;
     }
   }
-  return { imported: items.length, outlines } as const;
+  return { imported: done, skipped: items.length - done, outlines } as const;
+}
+
+/** Fill missing outlines for imported cities/communities (and the Primary Location) without changing names or links. */
+export async function recoverOutlines(slug: string) {
+  const m = await marketBySlug(slug);
+  const g = await geography(m.id);
+  const missing = g.locations.filter((l) => l.kind === "community" && !l.has_boundary && (l.place_id || (l.lng !== null && l.lat !== null)));
+  let recovered = 0;
+  for (let i = 0; i < missing.length; i += 4) {
+    const batch = missing.slice(i, i + 4);
+    const shapes = await Promise.all(batch.map((l) => geo.communityOutline(l.place_id, l.name, l.lng, l.lat).catch(() => ({ placeId: null, shape: null }))));
+    for (const [j, l] of batch.entries()) {
+      const r = shapes[j];
+      if (!r?.shape) continue;
+      const { error } = await supabaseAdmin.rpc("admin_set_location_outline", { _market: m.id, _id: l.id, _place_id: r.placeId as string, _boundary: r.shape as Json });
+      if (!error) recovered++;
+    }
+  }
+  return { recovered, missing: missing.length - recovered } as const;
+}
+
+export async function setIncluded(slug: string, id: string, include: boolean) {
+  const m = await marketBySlug(slug);
+  const { error } = await supabaseAdmin.from("market_locations").update({ include_in_boundary: include }).eq("id", id).eq("market_id", m.id).eq("kind", "community");
+  if (error) return { error: "Location could not be saved" } as const;
+  return { ok: true } as const;
 }
 
 export async function addManual(slug: string, kind: "community" | "neighborhood", parentId: string | null, names: string[]) {
@@ -212,7 +261,7 @@ export async function deleteLocation(slug: string, id: string) {
 export async function generateBoundary(slug: string) {
   const m = await marketBySlug(slug);
   const { data, error } = await supabaseAdmin.rpc("admin_generate_market_boundary", { _market: m.id });
-  if (error) return { error: error.code === "23514" ? "No imported city or community has an outline yet. Import communities or upload GeoJSON." : "Boundary could not be generated" } as const;
+  if (error) return { error: error.code === "23514" ? "Neither the Primary Location nor any included community has an outline yet. Retrieve outlines or upload GeoJSON." : "Boundary could not be generated" } as const;
   return { combined: data } as const;
 }
 

@@ -1,4 +1,6 @@
 /** Server-only Geoapify client (geocoding autocomplete, Places discovery, place geometry). */
+import { primaryKindFor, type PrimaryKind } from "./market-manager-rules";
+
 const BASE = "https://api.geoapify.com";
 
 export type GeoPlace = { placeId: string; name: string; lat: number; lng: number; detail: string; category: string; distanceMiles: number | null };
@@ -25,12 +27,17 @@ type Props = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export async function autocompleteCities(text: string): Promise<GeoPlace[]> {
-  const data = (await call("/v1/geocode/autocomplete", { text, type: "city", filter: "countrycode:us", format: "json", limit: "8" })) as { results?: Props[] };
+export type PrimaryPlace = GeoPlace & { kind: PrimaryKind };
+
+/** Cities, counties and named regions (e.g. the Florida Keys archipelago) in the US. */
+export async function autocompletePlaces(text: string): Promise<PrimaryPlace[]> {
+  const data = (await call("/v1/geocode/autocomplete", { text, filter: "countrycode:us", format: "json", limit: "10" })) as { results?: Props[] };
   return (data.results ?? []).flatMap((r) => {
     const lat = num(r["lat"]), lng = num(r["lon"]), id = str(r["place_id"]);
-    const name = str(r["city"]) || str(r["name"]) || str(r["formatted"]);
-    return lat === null || lng === null || !id || !name ? [] : [{ placeId: id, name, lat, lng, detail: str(r["formatted"]), category: str(r["result_type"]), distanceMiles: null }];
+    const type = str(r["result_type"]);
+    const kind = primaryKindFor(type, str(r["category"]));
+    const name = (type === "city" ? str(r["city"]) : type === "county" ? str(r["county"]) : "") || str(r["name"]) || str(r["formatted"]);
+    return kind === null || lat === null || lng === null || !id || !name ? [] : [{ placeId: id, name, lat, lng, detail: str(r["formatted"]), category: kind, distanceMiles: null, kind }];
   });
 }
 
@@ -59,7 +66,7 @@ export async function nearbyCommunities(lng: number, lat: number, meters: number
 
 export async function neighborhoodsWithin(placeId: string): Promise<GeoPlace[]> {
   const data = (await call("/v2/places", {
-    categories: "populated_place.suburb,populated_place.neighbourhood,populated_place.quarter",
+    categories: "populated_place.suburb,populated_place.neighbourhood,populated_place.quarter,populated_place.district,populated_place.subdistrict,populated_place.borough",
     filter: `place:${placeId}`, limit: "100",
   })) as { features?: { properties?: Props }[] };
   return places(data.features).sort((a, b) => a.name.localeCompare(b.name));
@@ -70,4 +77,30 @@ export async function placeOutline(placeId: string): Promise<unknown> {
   const data = (await call("/v2/place-details", { id: placeId, features: "details" })) as { features?: { geometry?: { type?: string } }[] };
   const g = data.features?.[0]?.geometry;
   return g && (g.type === "Polygon" || g.type === "MultiPolygon") ? g : null;
+}
+
+/** Every municipality inside a county (Boundaries API), independent of any radius. */
+export async function countyCities(countyPlaceId: string): Promise<GeoPlace[]> {
+  const data = (await call("/v1/boundaries/consists-of", { id: countyPlaceId, geometry: "point" })) as { features?: { properties?: Props }[] };
+  return places(data.features).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Outline for a discovered city/community. Places discovery often returns the town's centre node
+ * (point only); reverse geocoding its point to the containing city recovers the boundary relation.
+ */
+export async function communityOutline(placeId: string | null, name: string, lng: number | null, lat: number | null): Promise<{ placeId: string | null; shape: unknown }> {
+  if (placeId) {
+    const shape = await placeOutline(placeId).catch(() => null);
+    if (shape) return { placeId, shape };
+  }
+  if (lng === null || lat === null) return { placeId, shape: null };
+  const rev = (await call("/v1/geocode/reverse", { lat: String(lat), lon: String(lng), type: "city", format: "json" }).catch(() => null)) as { results?: Props[] } | null;
+  const hit = rev?.results?.[0];
+  const id = hit ? str(hit["place_id"]) : "";
+  if (!hit || !id || norm(str(hit["city"]) || str(hit["name"])) !== norm(name)) return { placeId, shape: null };
+  const shape = await placeOutline(id).catch(() => null);
+  return shape ? { placeId: id, shape } : { placeId, shape: null };
 }

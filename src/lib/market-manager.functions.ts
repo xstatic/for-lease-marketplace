@@ -61,11 +61,11 @@ export const searchPrimaryLocation = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ text: z.string().trim().min(2).max(100) }).parse(d))
   .handler(async ({ data }) => {
     const s = await admin();
-    try { return { results: await s.searchCities(data.text) }; } catch (e) { return { results: [], error: e instanceof Error ? e.message : "Search failed" }; }
+    try { return { results: await s.searchPlaces(data.text) }; } catch (e) { return { results: [], error: e instanceof Error ? e.message : "Search failed" }; }
   });
 
 export const savePrimaryLocation = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ slug, place: place.nullable(), radius: z.number().int().min(1).max(100) }).parse(d))
+  .inputValidator((d) => z.object({ slug, place: place.extend({ kind: z.enum(["city", "county", "region"]) }), radius: z.number().int().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => (await admin()).setPrimaryLocation(data.slug, data.place, data.radius));
 
 export const discoverLocations = createServerFn({ method: "POST" })
@@ -103,5 +103,13 @@ export const generateMarketBoundary = createServerFn({ method: "POST" })
 export const uploadMarketBoundary = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ slug, geojson: z.unknown() }).parse(d))
   .handler(async ({ data }) => (await admin()).uploadBoundary(data.slug, data.geojson));
+
+export const recoverLocationOutlines = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ slug }).parse(d))
+  .handler(async ({ data }) => (await admin()).recoverOutlines(data.slug));
+
+export const setLocationIncluded = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ slug, id: uuid, include: z.boolean() }).parse(d))
+  .handler(async ({ data }) => (await admin()).setIncluded(data.slug, data.id, data.include));
 
 export type MarketConfig = NonNullable<Awaited<ReturnType<typeof getMarketConfig>>>;

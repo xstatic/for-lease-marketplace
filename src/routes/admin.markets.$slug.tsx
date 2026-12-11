@@ -44,7 +44,7 @@ function MarketConfigPage() {
         else void navigate({ to: "/admin/markets/$slug", params: { slug: v }, search: { tab } });
       }}>
       <Link to="/admin/markets" search={{}} className="text-sm text-muted-foreground hover:text-foreground">← Market Manager</Link>
-      <Tabs value={tab} onValueChange={(v) => void navigate({ to: ".", search: { tab: v }, replace: true })} className="mt-4">
+      <Tabs key={data.market.slug} value={tab} onValueChange={(v) => void navigate({ to: ".", search: { tab: v }, replace: true })} className="mt-4">
         <TabsList className="flex h-auto w-full flex-wrap justify-start">
           {TABS.map((t) => <TabsTrigger key={t} value={t}>{LABELS[t]}</TabsTrigger>)}
         </TabsList>

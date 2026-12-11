@@ -98,3 +98,39 @@ export function toMultiPolygon(input: unknown): { type: "MultiPolygon"; coordina
   visit(input as Geo);
   return polys.length ? { type: "MultiPolygon", coordinates: polys } : null;
 }
+
+/** Primary Location kinds the Market Manager accepts from Geoapify autocomplete. */
+export type PrimaryKind = "city" | "county" | "region";
+
+/** Geoapify result_type → Primary Location kind; null for addresses, streets, POIs etc. */
+export function primaryKindFor(resultType: string, category: string): PrimaryKind | null {
+  if (resultType === "city") return "city";
+  if (resultType === "county") return "county";
+  // Named regions (e.g. the Florida Keys archipelago) come back as uncategorised amenities.
+  if (resultType === "amenity" && !category) return "region";
+  if (resultType === "state") return "region";
+  return null;
+}
+
+export type Candidate = { placeId: string; name: string };
+export type Existing = { place_id: string | null; slug: string; parent_id: string | null };
+
+/**
+ * Discovery results minus the Primary Location and minus names the caller says to skip;
+ * `known` marks results already imported (same place, or same name under the same parent).
+ */
+export function screenDiscovery<T extends Candidate>(results: T[], opts: {
+  existing: Existing[]; parentId: string | null; primaryPlaceId?: string | null; primaryName?: string | null; skipNames?: string[];
+}): (T & { known: boolean })[] {
+  const skip = new Set((opts.skipNames ?? []).map(slugify));
+  const primarySlug = opts.primaryName ? slugify(opts.primaryName) : null;
+  const places = new Set(opts.existing.map((e) => e.place_id).filter(Boolean));
+  const slugs = new Set(opts.existing.filter((e) => e.parent_id === opts.parentId).map((e) => e.slug));
+  const seen = new Set<string>();
+  return results.flatMap((r) => {
+    const s = slugify(r.name);
+    if (r.placeId === opts.primaryPlaceId || (primarySlug && s === primarySlug) || skip.has(s) || seen.has(s)) return [];
+    seen.add(s);
+    return [{ ...r, known: places.has(r.placeId) || slugs.has(s) }];
+  });
+}
