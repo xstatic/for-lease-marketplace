@@ -110,3 +110,13 @@
 - [x] 38-check database suite + automated tests
 - [x] UAT fixes: City/County/Region search, county-wide discovery, unchecked results, no duplicates, primary city as parent, outlines recovered, Primary-based boundaries, per-parent neighborhood names, marketplace switch reset; 39-check suite
 - [ ] Owner UAT (signed-in Master Admin)
+
+## Gate 3C/3D — Coming Soon, Maintenance, Email Marketing & FLIF (authorized December 13, 2026)
+- [ ] Reusable centrally managed Coming Soon pages with native MailerLite double opt-in
+- [ ] Marketplace and network maintenance controls with 503 responses and Master Admin access
+- [ ] Email Marketing Manager, shared subscription sync, signed webhooks and subscriber export
+- [ ] Dedicated FLIF directory hostname, branding, canonical metadata and subscriptions
+- [ ] Registration consent and Account Email Preferences
+- [ ] Approved account-menu, domain, status-color and footer housekeeping
+- [ ] Automated regressions, permanent isolation checks, typecheck, build and connected-host smoke tests
+- [ ] Publish, report actual credits and stop for owner UAT

@@ -5,11 +5,17 @@ const d = (o: Partial<Parameters<typeof decideServing>[0]>) =>
   decideServing({ role: "primary", status: "live", pathname: "/", isTester: false, ...o }).kind;
 
 describe("market serving rules", () => {
-  it("prelaunch hides the market from the public", () => expect(d({ status: "prelaunch" })).toBe("not_available"));
+  it("prelaunch serves Coming Soon on the homepage but hides other marketplace pages", () => {
+    expect(d({ status: "prelaunch", pathname: "/" })).toBe("serve");
+    expect(d({ status: "prelaunch", pathname: "/search" })).toBe("not_available");
+  });
   it("prelaunch shows the market to a verified tester", () => expect(d({ status: "prelaunch", isTester: true })).toBe("serve"));
   it("prelaunch keeps sign-in reachable", () => expect(d({ status: "prelaunch", pathname: "/account" })).toBe("serve"));
   it("prelaunch keeps the email-link page reachable", () => expect(d({ status: "prelaunch", pathname: "/auth/confirm" })).toBe("serve"));
-  it("draft is not served, even to testers", () => expect(d({ status: "draft", isTester: true })).toBe("not_found"));
+  it("draft serves only Coming Soon and public infrastructure", () => {
+    expect(d({ status: "draft", pathname: "/" })).toBe("serve");
+    expect(d({ status: "draft", pathname: "/search", isTester: true })).toBe("not_found");
+  });
   it("archived is not served", () => expect(d({ status: "archived" })).toBe("not_found"));
   it("suspended shows the unavailable page", () => expect(d({ status: "suspended" })).toBe("suspended"));
   it("live is served", () => expect(d({})).toBe("serve"));

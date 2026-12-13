@@ -131,7 +131,7 @@ async function createAction(kind: "signup" | "recovery" | "join", marketId: stri
 
 const actionLink = (host: string, id: string) => `https://${host}/auth/confirm?a=${id}`;
 
-export async function requestSignup(requestUrl: string, email: string, password: string, choice: AccountChoice) {
+export async function requestSignup(requestUrl: string, email: string, password: string, choice: AccountChoice, marketing: { regional: boolean; statewide: boolean } = { regional: false, statewide: false }) {
   const market = await requireHostMarket(requestUrl);
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({ type: "signup", email, password });
   if (error || !data.properties?.hashed_token) {
@@ -140,7 +140,25 @@ export async function requestSignup(requestUrl: string, email: string, password:
   }
   const id = await createAction("signup", market.id, email, data.user?.id ?? null, data.properties.hashed_token, choice);
   await sendMarketEmail(market.id, email, "confirm your account", "Confirm your email to finish creating your account.", actionLink(market.host, id), "Confirm email");
-  return { ok: true, message: "Check your email to confirm your account." };
+  let marketingMessage = "";
+  if (marketing.regional || marketing.statewide) {
+    try {
+      const { data: config } = await supabaseAdmin.from("markets").select("mailerlite_group_id").eq("id", market.id).single();
+      const { networkSettings } = await import("./network-settings.server");
+      const settings = await networkSettings();
+      const selections = [
+        ...(marketing.regional && config?.mailerlite_group_id ? [{ marketId: market.id, groupId: config.mailerlite_group_id }] : []),
+        ...(marketing.statewide && settings.statewide_mailerlite_group_id ? [{ marketId: null, groupId: settings.statewide_mailerlite_group_id }] : []),
+      ];
+      const { recordAndSyncSubscription } = await import("./subscription.server");
+      const result = await recordAndSyncSubscription({ email, source: "registration", selections });
+      marketingMessage = result.ok ? " Also check your email for MailerLite’s separate marketing confirmation." : " Your marketing consent was recorded, but MailerLite synchronization needs a retry from Account Email Preferences.";
+    } catch (error) {
+      console.error("Registration marketing sync failed", error instanceof Error ? error.message : "unknown");
+      marketingMessage = " Account creation is unaffected; marketing synchronization can be retried from Account Email Preferences.";
+    }
+  }
+  return { ok: true, message: `Check your email to confirm your account.${marketingMessage}` };
 }
 
 export async function requestRecovery(requestUrl: string, email: string) {

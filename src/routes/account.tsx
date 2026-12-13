@@ -9,6 +9,8 @@ import { safeReturnTo } from "@/lib/session-recovery-rules";
 import { synchronizeSession } from "@/lib/session-sync";
 import { z } from "zod";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/market-rules";
+import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
+import { getMarketProbe } from "@/lib/market.functions";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
@@ -45,10 +47,13 @@ function AccountPage() {
   const doSignIn = useServerFn(signIn), doSignUp = useServerFn(signUp), doReset = useServerFn(requestPasswordReset);
   const doJoin = useServerFn(joinMarket), loadStatus = useServerFn(getAccountStatus);
   const clearCookie = useServerFn(clearSessionCookie);
+  const loadProbe = useServerFn(getMarketProbe);
   const localSignOut = useServerFn(signOutLocal), networkSignOut = useServerFn(signOutNetwork);
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState(""), [password, setPassword] = useState("");
   const [type, setType] = useState<AccountType>("renter"), [licensed, setLicensed] = useState(false);
+  const [regionalMarketing, setRegionalMarketing] = useState(false), [statewideMarketing, setStatewideMarketing] = useState(false);
+  const [hostMarketName, setHostMarketName] = useState("this marketplace");
   const [msg, setMsg] = useState(""), [status, setStatus] = useState<Status | null>(null), [busy, setBusy] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const { return_to } = Route.useSearch();
@@ -76,8 +81,9 @@ function AccountPage() {
   }, [loadStatus, clearCookie, continueToReturn]);
 
   useEffect(() => {
+    void loadProbe().then((p) => { if (p.market?.displayName) setHostMarketName(p.market.displayName); }).catch(() => undefined);
     void refresh().finally(() => setInitializing(false));
-  }, [refresh]);
+  }, [refresh, loadProbe]);
 
   const run = (fn: () => Promise<void>) => async (e?: FormEvent) => {
     e?.preventDefault();
@@ -88,7 +94,7 @@ function AccountPage() {
 
   const onSubmit = run(async () => {
     if (mode === "reset") { setMsg((await doReset({ data: { email } })).message); return; }
-    if (mode === "signup") { setMsg((await doSignUp({ data: { email, password, ...choice } })).message); return; }
+    if (mode === "signup") { setMsg((await doSignUp({ data: { email, password, ...choice, regionalMarketing, statewideMarketing } })).message); return; }
     const r = await doSignIn({ data: { email, password } });
     if ("error" in r) { setMsg(r.error ?? ""); return; }
     await supabase.auth.setSession({ access_token: r.session.accessToken, refresh_token: r.session.refreshToken });
@@ -99,7 +105,7 @@ function AccountPage() {
   return (
     <main className="min-h-screen bg-background px-6 py-10 text-foreground">
       <div className="mx-auto max-w-md space-y-6">
-        <h1 className="text-2xl font-semibold">{status?.hostMarketName ?? "Account"}</h1>
+        <h1 className="text-2xl font-semibold">{status?.hostMarketName ?? hostMarketName}</h1>
         {msg && <p role="status" className="rounded border border-border p-3 text-sm">{msg}</p>}
 
         {initializing ? (
@@ -121,6 +127,12 @@ function AccountPage() {
                 <label className="grid gap-1 text-sm">Password<input className={input} type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required /></label>
               )}
               {mode === "signup" && <AccountTypeFields type={type} licensed={licensed} onType={setType} onLicensed={setLicensed} />}
+              {mode === "signup" && <fieldset className="grid gap-3 rounded border border-border p-3 text-sm">
+                <legend className="px-1 font-medium">Optional email updates</legend>
+                <label className="flex items-start gap-2"><input type="checkbox" checked={regionalMarketing} onChange={(e) => setRegionalMarketing(e.target.checked)} />I&apos;d like to receive rental updates, local news and marketing communications from {hostMarketName}.</label>
+                <label className="flex items-start gap-2"><input type="checkbox" checked={statewideMarketing} onChange={(e) => setStatewideMarketing(e.target.checked)} />I&apos;d like to receive statewide rental updates, news and new marketplace announcements from For Lease In Florida.</label>
+                <p className="text-xs text-muted-foreground">You can manage your email preferences or unsubscribe at any time. MailerLite sends a separate confirmation for marketing emails.</p>
+              </fieldset>}
               <button className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" type="submit" disabled={busy}>
                 {mode === "signin" ? "Sign in" : mode === "signup" ? "Create free account" : "Send reset email"}
               </button>
@@ -143,6 +155,7 @@ function AccountPage() {
                 <button className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" type="submit" disabled={busy}>Join this market</button>
               </form>
             )}
+            <AccountEmailPreferences />
             <div className="flex flex-wrap gap-2">
               <button className="rounded border border-border px-4 py-2" onClick={run(async () => {
                 await localSignOut();

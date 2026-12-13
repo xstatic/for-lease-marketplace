@@ -14,6 +14,7 @@ export type ServingDecision =
 
 /** Paths reachable by anyone on a Prelaunch market so testers can sign in. */
 export function isOpenDuringPrelaunch(pathname: string): boolean {
+  if (pathname === "/") return true; // shared Coming Soon page; testers are identified again by the homepage loader
   if (pathname === "/account" || pathname.startsWith("/account/")) return true;
   if (pathname === "/auth/confirm" || pathname === "/robots.txt") return true;
   if (pathname.startsWith("/_serverFn/") || pathname.startsWith("/assets/")) return true;
@@ -35,8 +36,12 @@ export function decideServing(input: {
   const { role, status, pathname, isTester } = input;
   if (role === null || status === null) return { kind: "not_found" };
   if (role === "reserved") return { kind: "not_found" };
-  if (status === "draft" || status === "archived") return { kind: "not_found" };
+  if (status === "archived") return { kind: "not_found" };
   if (role === "redirect") return { kind: "redirect" };
+  if (status === "draft") {
+    if (pathname === "/" || isOpenDuringPrelaunch(pathname)) return { kind: "serve" };
+    return { kind: "not_found" };
+  }
   if (status === "suspended") return { kind: "suspended" };
   if (status === "prelaunch") {
     if (isOpenDuringPrelaunch(pathname) || isTester) return { kind: "serve" };
@@ -47,7 +52,7 @@ export function decideServing(input: {
 
 /** The management host exposes only its login, security page and infrastructure assets. */
 export function isManagementPathAllowed(pathname: string): boolean {
-  if (["/", "/admin", "/admin/account", "/admin/markets", "/auth/confirm", "/robots.txt", "/sitemap.xml"].includes(pathname)) return true;
+  if (["/", "/admin", "/admin/account", "/admin/markets", "/admin/network", "/admin/email", "/auth/confirm", "/robots.txt", "/sitemap.xml", "/api/public/mailerlite-webhook"].includes(pathname)) return true;
   if (/^\/admin\/markets\/[a-z0-9-]{1,80}$/.test(pathname)) return true;
   return pathname.startsWith("/_serverFn/") || pathname.startsWith("/assets/") ||
     pathname.startsWith("/@") || pathname.startsWith("/src/") || pathname.startsWith("/node_modules/");

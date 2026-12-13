@@ -110,7 +110,7 @@ export function SiteFooter({ chrome }: { chrome: MarketChrome }) {
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-3 px-5 py-5 text-[10px] text-muted-foreground lg:px-8">
-          <p>© {new Date().getFullYear()} X-Static Media Group. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} X-Static Media Group. All rights reserved. Part of the <a href="https://forleaseinflorida.com" className="underline">For Lease In Florida</a> rental network.</p>
           <p className="flex items-center gap-2">
             <Home className="size-3" />
             Equal Housing Opportunity

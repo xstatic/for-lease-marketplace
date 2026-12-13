@@ -241,6 +241,25 @@ export type Database = {
           },
         ]
       }
+      directory_hosts: {
+        Row: {
+          hostname: string
+          redirect_to_host: string | null
+          role: Database["public"]["Enums"]["domain_role"]
+        }
+        ComputedFields: never
+        Insert: {
+          hostname: string
+          redirect_to_host?: string | null
+          role: Database["public"]["Enums"]["domain_role"]
+        }
+        Update: {
+          hostname?: string
+          redirect_to_host?: string | null
+          role?: Database["public"]["Enums"]["domain_role"]
+        }
+        Relationships: []
+      }
       email_actions: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"] | null
@@ -569,6 +588,31 @@ export type Database = {
           },
         ]
       }
+      mailerlite_webhook_events: {
+        Row: {
+          error: string | null
+          event_key: string
+          event_type: string
+          processed_at: string | null
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          error?: string | null
+          event_key: string
+          event_type: string
+          processed_at?: string | null
+          received_at?: string
+        }
+        Update: {
+          error?: string | null
+          event_key?: string
+          event_type?: string
+          processed_at?: string | null
+          received_at?: string
+        }
+        Relationships: []
+      }
       market_domains: {
         Row: {
           created_at: string
@@ -790,10 +834,167 @@ export type Database = {
           },
         ]
       }
+      marketing_consent_events: {
+        Row: {
+          action: string
+          group_id: string
+          id: string
+          market_id: string | null
+          occurred_at: string
+          source: string
+          subscriber_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          group_id: string
+          id?: string
+          market_id?: string | null
+          occurred_at?: string
+          source: string
+          subscriber_id: string
+        }
+        Update: {
+          action?: string
+          group_id?: string
+          id?: string
+          market_id?: string | null
+          occurred_at?: string
+          source?: string
+          subscriber_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_consent_events_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_consent_events_subscriber_id_fkey"
+            columns: ["subscriber_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_subscribers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_subscribers: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          last_synced_at: string | null
+          normalized_email: string
+          provider_status: string
+          provider_subscriber_id: string | null
+          sync_error: string | null
+          sync_status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          last_synced_at?: string | null
+          normalized_email: string
+          provider_status?: string
+          provider_subscriber_id?: string | null
+          sync_error?: string | null
+          sync_status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          last_synced_at?: string | null
+          normalized_email?: string
+          provider_status?: string
+          provider_subscriber_id?: string | null
+          sync_error?: string | null
+          sync_status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      marketing_subscriptions: {
+        Row: {
+          confirmed_at: string | null
+          consented_at: string | null
+          created_at: string
+          group_id: string
+          id: string
+          last_synced_at: string | null
+          market_id: string | null
+          source: string
+          status: string
+          subscriber_id: string
+          sync_error: string | null
+          sync_status: string
+          unsubscribed_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string | null
+          consented_at?: string | null
+          created_at?: string
+          group_id: string
+          id?: string
+          last_synced_at?: string | null
+          market_id?: string | null
+          source: string
+          status?: string
+          subscriber_id: string
+          sync_error?: string | null
+          sync_status?: string
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          consented_at?: string | null
+          created_at?: string
+          group_id?: string
+          id?: string
+          last_synced_at?: string | null
+          market_id?: string | null
+          source?: string
+          status?: string
+          subscriber_id?: string
+          sync_error?: string | null
+          sync_status?: string
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_subscriptions_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_subscriptions_subscriber_id_fkey"
+            columns: ["subscriber_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_subscribers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       markets: {
         Row: {
           boundary: unknown
           brand_color: string
+          coming_soon_enabled: boolean
           created_at: string
           discovery_radius_miles: number
           display_name: string
@@ -803,6 +1004,10 @@ export type Database = {
           id: string
           is_active: boolean
           kind: Database["public"]["Enums"]["market_kind"]
+          mailerlite_group_id: string | null
+          maintenance_enabled: boolean
+          maintenance_estimated_restore: string | null
+          maintenance_message: string | null
           primary_location: unknown
           primary_location_boundary: unknown
           primary_location_kind: string | null
@@ -818,6 +1023,7 @@ export type Database = {
         Insert: {
           boundary?: unknown
           brand_color?: string
+          coming_soon_enabled?: boolean
           created_at?: string
           discovery_radius_miles?: number
           display_name: string
@@ -827,6 +1033,10 @@ export type Database = {
           id?: string
           is_active?: boolean
           kind?: Database["public"]["Enums"]["market_kind"]
+          mailerlite_group_id?: string | null
+          maintenance_enabled?: boolean
+          maintenance_estimated_restore?: string | null
+          maintenance_message?: string | null
           primary_location?: unknown
           primary_location_boundary?: unknown
           primary_location_kind?: string | null
@@ -841,6 +1051,7 @@ export type Database = {
         Update: {
           boundary?: unknown
           brand_color?: string
+          coming_soon_enabled?: boolean
           created_at?: string
           discovery_radius_miles?: number
           display_name?: string
@@ -850,6 +1061,10 @@ export type Database = {
           id?: string
           is_active?: boolean
           kind?: Database["public"]["Enums"]["market_kind"]
+          mailerlite_group_id?: string | null
+          maintenance_enabled?: boolean
+          maintenance_estimated_restore?: string | null
+          maintenance_message?: string | null
           primary_location?: unknown
           primary_location_boundary?: unknown
           primary_location_kind?: string | null
@@ -860,6 +1075,55 @@ export type Database = {
           service_area?: unknown
           slug?: string
           status?: Database["public"]["Enums"]["market_status"]
+        }
+        Relationships: []
+      }
+      network_settings: {
+        Row: {
+          coming_soon_description: string
+          coming_soon_headline: string
+          coming_soon_image_url: string | null
+          created_at: string
+          id: boolean
+          mailerlite_webhook_id: string | null
+          mailerlite_webhook_secret: string | null
+          mailerlite_webhook_url: string | null
+          maintenance_estimated_restore: string | null
+          maintenance_message: string | null
+          network_maintenance_enabled: boolean
+          statewide_mailerlite_group_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          coming_soon_description?: string
+          coming_soon_headline?: string
+          coming_soon_image_url?: string | null
+          created_at?: string
+          id?: boolean
+          mailerlite_webhook_id?: string | null
+          mailerlite_webhook_secret?: string | null
+          mailerlite_webhook_url?: string | null
+          maintenance_estimated_restore?: string | null
+          maintenance_message?: string | null
+          network_maintenance_enabled?: boolean
+          statewide_mailerlite_group_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          coming_soon_description?: string
+          coming_soon_headline?: string
+          coming_soon_image_url?: string | null
+          created_at?: string
+          id?: boolean
+          mailerlite_webhook_id?: string | null
+          mailerlite_webhook_secret?: string | null
+          mailerlite_webhook_url?: string | null
+          maintenance_estimated_restore?: string | null
+          maintenance_message?: string | null
+          network_maintenance_enabled?: boolean
+          statewide_mailerlite_group_id?: string | null
+          updated_at?: string
         }
         Relationships: []
       }

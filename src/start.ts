@@ -24,7 +24,10 @@ const pocHeadersMiddleware = createMiddleware().server(async ({ next, request })
   const result = await next();
   const res: Response = result instanceof Response ? result : result.response;
   const headers = res.headers;
-  headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  const hostname = new URL(request.url).hostname.toLowerCase().replace(/\.$/, "");
+  const { lookupDirectoryHost } = await import("./lib/directory.server");
+  const directory = await lookupDirectoryHost(hostname);
+  headers.set("X-Robots-Tag", directory?.role === "primary" ? "index, follow" : "noindex, nofollow, noarchive");
   if (new URL(request.url).pathname === CACHE_TEST_PATH) {
     headers.set("Cache-Control", "public, s-maxage=60");
     headers.set("Vary", "Host");
@@ -56,7 +59,19 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
   const url = new URL(request.url);
   const hostname = hostnameFromUrl(request.url);
   const { role, redirectToHost, market } = await lookupHost(hostname);
-  if (role === null) return next(); // unknown host: routes answer 404
+  if (role === null) {
+    const { lookupDirectoryHost } = await import("./lib/directory.server");
+    const directory = await lookupDirectoryHost(hostname);
+    if (!directory) return next(); // unknown host: routes answer 404
+    if (url.pathname === "/api/public/mailerlite-webhook") return next();
+    if (directory.role === "redirect" && directory.redirectToHost)
+      return new Response(null, { status: 301, headers: { Location: redirectUrl(request.url, directory.redirectToHost) } });
+    if (directory.role !== "primary") return htmlPage(404, "Not found", "This page doesn't exist.");
+    const maintenance = await (await import("./lib/maintenance.server")).maintenanceForMarket(null);
+    if (maintenance.active) return new Response((await import("./lib/maintenance.server")).maintenanceHtml(maintenance), { status: 503, headers: { "content-type": "text/html; charset=utf-8", "Retry-After": "3600" } });
+    const open = url.pathname === "/" || url.pathname === "/robots.txt" || url.pathname === "/sitemap.xml" || url.pathname.startsWith("/_serverFn/") || url.pathname.startsWith("/assets/") || url.pathname.startsWith("/@") || url.pathname.startsWith("/src/") || url.pathname.startsWith("/node_modules/");
+    return open ? next() : htmlPage(404, "Not found", "This page doesn't exist.");
+  }
   // Domain verification probe: answers before lifecycle gates (works while Being Provisioned) with an
   // HMAC proof only the server that knows this host's market id can produce; reveals no market data.
   const vr = await import("./lib/domain-verify-rules");
@@ -65,9 +80,11 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
     if (!vr.validNonce(nonce)) return new Response(JSON.stringify({ ok: false }), { status: 400, headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify({ ok: true, proof: await vr.verificationProof(market.id, hostname, nonce) }), { status: 200, headers: { "content-type": "application/json" } });
   }
+  if (url.pathname === "/api/public/mailerlite-webhook") return next();
   if (market?.kind === "management" && role === "primary" && !isManagementPathAllowed(url.pathname)) {
     return htmlPage(404, "Not found", "This page doesn't exist.");
   }
+  const maintenance = market && role === "primary" ? await (await import("./lib/maintenance.server")).maintenanceForMarket(market.id) : null;
   const status = market?.status ?? null;
   const cookieHeader = request.headers.get("cookie");
   const isDoc = nav.isDocumentRequest(request.headers, url.pathname);
@@ -75,6 +92,7 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
   const hasCookies = /(?:^|;\s*)fl_(?:at|rt)=/.test(cookieHeader ?? "");
   const needTester = Boolean(market && needsTesterCheck(status, url.pathname));
   let isTester = false;
+  let isMaster = false;
   let authorized = false;
   let setCookies: string[] = [];
   // Informational browser id for switcher badges only; adopted from `?fl_cid=` then stripped.
@@ -82,11 +100,15 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
   const cidCookie = nav.validClientId(readCookieValue(cookieHeader, nav.CLIENT_ID_COOKIE));
   const clientId = regional ? nav.resolveClientId(url.searchParams.get(nav.CLIENT_ID_PARAM), cidCookie, () => crypto.randomUUID()) : null;
   const cidCookieOut = clientId && clientId !== cidCookie ? [nav.serializeCookie(nav.CLIENT_ID_COOKIE, clientId, nav.CLIENT_ID_MAX_AGE)] : [];
-  if (market && role === "primary" && (needTester || adminNav || (isDoc && hasCookies))) {
+  if (market && role === "primary" && (needTester || adminNav || (maintenance?.active && hasCookies) || (isDoc && hasCookies))) {
     const { verifyOrRecoverSession, liveRecoveryDeps, recoveryCookies } = await import("./lib/session-recovery.server");
     const r = await verifyOrRecoverSession({ cookieHeader, hostname, touch: isDoc, clientId }, await liveRecoveryDeps());
     setCookies = recoveryCookies(r);
     if (r.session) {
+      if (maintenance?.active) {
+        const { isMasterAdmin } = await import("./lib/domain-session.server");
+        isMaster = await isMasterAdmin(r.session.userId);
+      }
       if (status === "prelaunch" && market.kind === "regional") {
         const { hasTesterRole } = await import("./lib/tester-gate.server");
         isTester = await hasTesterRole(r.session.userId);
@@ -101,6 +123,10 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
     for (const c of setCookies) res.headers.append("Set-Cookie", c);
     return res;
   };
+  if (maintenance?.active && !isMaster) {
+    const { maintenanceHtml } = await import("./lib/maintenance.server");
+    return withCookies(new Response(maintenanceHtml(maintenance), { status: 503, headers: { "content-type": "text/html; charset=utf-8", "Retry-After": "3600" } }));
+  }
   const decision = decideServing({ role, status, pathname: url.pathname, isTester });
   const outcome = nav.adminNavigationOutcome({ adminNav, gate: decision.kind, authorized, pathname: url.pathname });
   if (outcome === "clean") return withCookies(new Response(null, { status: 302, headers: { Location: nav.withoutAdminNav(url) } }));

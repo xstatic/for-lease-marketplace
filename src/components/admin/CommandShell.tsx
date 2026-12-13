@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Globe2, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from "lucide-react";
+import { Globe2, LayoutDashboard, Mail, Menu, PanelLeftClose, PanelLeftOpen, Settings2, X } from "lucide-react";
 import { NAV_ITEMS, ALL_MARKETS } from "@/lib/dashboard-rules";
+import { CommandAccountMenu } from "./CommandAccountMenu";
 
-const ICONS = { "/admin": LayoutDashboard, "/admin/markets": Globe2, "/admin/account": ShieldCheck } as const;
+const ICONS = { "/admin": LayoutDashboard, "/admin/markets": Globe2, "/admin/network": Settings2, "/admin/email": Mail } as const;
 
 type Props = {
   title: string;
@@ -75,6 +76,7 @@ export function CommandShell({ title, markets, scope, onScopeChange, children }:
             <option value={ALL_MARKETS}>All Marketplaces</option>
             {markets.map((m) => <option key={m.slug} value={m.slug}>{m.name}</option>)}
           </select>
+          <CommandAccountMenu />
         </header>
         <main className="px-5 py-6 sm:px-8">{children}</main>
       </div>

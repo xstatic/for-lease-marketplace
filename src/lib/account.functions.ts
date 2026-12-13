@@ -23,9 +23,9 @@ export const signIn = createServerFn({ method: "POST" })
   });
 
 export const signUp = createServerFn({ method: "POST" })
-  .inputValidator((d) => creds.and(choice).parse(d))
+  .inputValidator((d) => creds.and(choice).and(z.object({ regionalMarketing: z.boolean().default(false), statewideMarketing: z.boolean().default(false) })).parse(d))
   .handler(({ data }) =>
-    requestSignup(getRequest().url, data.email, data.password, { accountType: data.accountType, isLicensedAgent: data.isLicensedAgent }),
+    requestSignup(getRequest().url, data.email, data.password, { accountType: data.accountType, isLicensedAgent: data.isLicensedAgent }, { regional: data.regionalMarketing, statewide: data.statewideMarketing }),
   );
 
 export const requestPasswordReset = createServerFn({ method: "POST" })

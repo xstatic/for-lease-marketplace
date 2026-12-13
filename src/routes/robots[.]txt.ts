@@ -8,7 +8,10 @@ export const Route = createFileRoute("/robots.txt")({
         const { hostnameFromUrl, resolveMarketByHostname } = await import("@/lib/market.server");
         const host = hostnameFromUrl(request.url);
         const market = await resolveMarketByHostname(host);
-        const body = `User-agent: *\nAllow: /\n${market?.kind === "regional" ? `Sitemap: https://${host}/sitemap.xml\n` : ""}`;
+        const { lookupDirectoryHost } = await import("@/lib/directory.server");
+        const directory = market ? null : await lookupDirectoryHost(host);
+        const canonicalHost = directory?.role === "primary" ? directory.hostname : host;
+        const body = `User-agent: *\nAllow: /\n${market?.kind === "regional" || directory?.role === "primary" ? `Sitemap: https://${canonicalHost}/sitemap.xml\n` : ""}`;
         return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } });
       },
     },

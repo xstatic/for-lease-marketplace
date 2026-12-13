@@ -171,7 +171,7 @@ function DomainsPanel({ data, primary }: { data: MarketConfig; primary: string |
                 <span className="block text-xs text-muted-foreground">{d.last_checked_at ? `Checked ${new Date(d.last_checked_at).toLocaleString()}` : "Not checked yet"}{!ok && d.verification_error ? ` · ${d.verification_error}` : ""}</span>
               </span>
               <span className="flex items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ok ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{ok ? "Provisioned" : "Unprovisioned"}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ok ? "bg-success text-success-foreground" : "bg-warning text-warning-foreground"}`}>{ok ? "Provisioned" : "Unprovisioned"}</span>
                 {d.role !== "reserved" && <Button type="button" size="sm" variant="secondary" disabled={busy !== null} onClick={() => void run(d.hostname)}>{busy === d.hostname ? "Checking…" : "Recheck Domain"}</Button>}
               </span>
             </li>

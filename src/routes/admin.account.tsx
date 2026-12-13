@@ -19,10 +19,10 @@ export const Route = createFileRoute("/admin/account")({
   },
   head: () => ({
     meta: [
-      { title: "Master Admin Security | For Lease Manager" },
-      { name: "description", content: "Master Admin domain session settings." },
-      { property: "og:title", content: "Master Admin Security | For Lease Manager" },
-      { property: "og:description", content: "Master Admin domain session settings." },
+      { title: "My Account | For Lease Manager" },
+      { name: "description", content: "Master Admin account and domain session settings." },
+      { property: "og:title", content: "My Account | For Lease Manager" },
+      { property: "og:description", content: "Master Admin account and domain session settings." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex, nofollow" },
@@ -58,7 +58,7 @@ function AdminAccountPage() {
   };
 
   return (
-    <CommandShell title="Security" markets={account.markets} scope={scope}>
+    <CommandShell title="My Account" markets={account.markets} scope={scope}>
       <div className="max-w-2xl space-y-6">
         <header>
           <p className=" text-sm text-muted-foreground">Signed in as {account.email}. This is an independent session on {account.hostname}.</p>

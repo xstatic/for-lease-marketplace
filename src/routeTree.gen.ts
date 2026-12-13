@@ -17,6 +17,8 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
+import { Route as AdminEmailRouteImport } from './routes/admin.email'
+import { Route as AdminNetworkRouteImport } from './routes/admin.network'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as LSlugRouteImport } from './routes/l.$slug'
 import { Route as PocCheckIndexRouteImport } from './routes/poc-check.index'
@@ -25,6 +27,7 @@ import { Route as PocCheckCacheTestRouteImport } from './routes/poc-check.cache-
 import { Route as PocCheckConfirmRouteImport } from './routes/poc-check.confirm'
 import { Route as AdminMarketsIndexRouteImport } from './routes/admin.markets.index'
 import { Route as AdminMarketsSlugRouteImport } from './routes/admin.markets.$slug'
+import { Route as ApiPublicMailerliteWebhookRouteImport } from './routes/api/public/mailerlite-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +67,16 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAccountRoute = AdminAccountRouteImport.update({
   id: '/admin/account',
   path: '/admin/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminEmailRoute = AdminEmailRouteImport.update({
+  id: '/admin/email',
+  path: '/admin/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminNetworkRoute = AdminNetworkRouteImport.update({
+  id: '/admin/network',
+  path: '/admin/network',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthConfirmRoute = AuthConfirmRouteImport.update({
@@ -106,6 +119,12 @@ const AdminMarketsSlugRoute = AdminMarketsSlugRouteImport.update({
   path: '/admin/markets/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMailerliteWebhookRoute =
+  ApiPublicMailerliteWebhookRouteImport.update({
+    id: '/api/public/mailerlite-webhook',
+    path: '/api/public/mailerlite-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -115,6 +134,8 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/account': typeof AdminAccountRoute
+  '/admin/email': typeof AdminEmailRoute
+  '/admin/network': typeof AdminNetworkRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
@@ -123,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/poc-check/': typeof PocCheckIndexRoute
   '/admin/markets/$slug': typeof AdminMarketsSlugRoute
+  '/api/public/mailerlite-webhook': typeof ApiPublicMailerliteWebhookRoute
   '/admin/markets/': typeof AdminMarketsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -133,6 +155,8 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/account': typeof AdminAccountRoute
+  '/admin/email': typeof AdminEmailRoute
+  '/admin/network': typeof AdminNetworkRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
@@ -141,6 +165,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/poc-check': typeof PocCheckIndexRoute
   '/admin/markets/$slug': typeof AdminMarketsSlugRoute
+  '/api/public/mailerlite-webhook': typeof ApiPublicMailerliteWebhookRoute
   '/admin/markets': typeof AdminMarketsIndexRoute
 }
 export interface FileRoutesById {
@@ -152,6 +177,8 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/account': typeof AdminAccountRoute
+  '/admin/email': typeof AdminEmailRoute
+  '/admin/network': typeof AdminNetworkRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/l/$slug': typeof LSlugRoute
   '/poc-check/account': typeof PocCheckAccountRoute
@@ -160,6 +187,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/poc-check/': typeof PocCheckIndexRoute
   '/admin/markets/$slug': typeof AdminMarketsSlugRoute
+  '/api/public/mailerlite-webhook': typeof ApiPublicMailerliteWebhookRoute
   '/admin/markets/': typeof AdminMarketsIndexRoute
 }
 export interface FileRouteTypes {
@@ -172,6 +200,8 @@ export interface FileRouteTypes {
     | '/search'
     | '/sitemap.xml'
     | '/admin/account'
+    | '/admin/email'
+    | '/admin/network'
     | '/auth/confirm'
     | '/l/$slug'
     | '/poc-check/account'
@@ -180,6 +210,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/poc-check/'
     | '/admin/markets/$slug'
+    | '/api/public/mailerlite-webhook'
     | '/admin/markets/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -190,6 +221,8 @@ export interface FileRouteTypes {
     | '/search'
     | '/sitemap.xml'
     | '/admin/account'
+    | '/admin/email'
+    | '/admin/network'
     | '/auth/confirm'
     | '/l/$slug'
     | '/poc-check/account'
@@ -198,6 +231,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/poc-check'
     | '/admin/markets/$slug'
+    | '/api/public/mailerlite-webhook'
     | '/admin/markets'
   id:
     | '__root__'
@@ -208,6 +242,8 @@ export interface FileRouteTypes {
     | '/search'
     | '/sitemap.xml'
     | '/admin/account'
+    | '/admin/email'
+    | '/admin/network'
     | '/auth/confirm'
     | '/l/$slug'
     | '/poc-check/account'
@@ -216,6 +252,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/poc-check/'
     | '/admin/markets/$slug'
+    | '/api/public/mailerlite-webhook'
     | '/admin/markets/'
   fileRoutesById: FileRoutesById
 }
@@ -227,6 +264,8 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AdminAccountRoute: typeof AdminAccountRoute
+  AdminEmailRoute: typeof AdminEmailRoute
+  AdminNetworkRoute: typeof AdminNetworkRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   LSlugRoute: typeof LSlugRoute
   PocCheckAccountRoute: typeof PocCheckAccountRoute
@@ -235,6 +274,7 @@ export interface RootRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   PocCheckIndexRoute: typeof PocCheckIndexRoute
   AdminMarketsSlugRoute: typeof AdminMarketsSlugRoute
+  ApiPublicMailerliteWebhookRoute: typeof ApiPublicMailerliteWebhookRoute
   AdminMarketsIndexRoute: typeof AdminMarketsIndexRoute
 }
 
@@ -296,6 +336,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/email': {
+      id: '/admin/email'
+      path: '/admin/email'
+      fullPath: '/admin/email'
+      preLoaderRoute: typeof AdminEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/network': {
+      id: '/admin/network'
+      path: '/admin/network'
+      fullPath: '/admin/network'
+      preLoaderRoute: typeof AdminNetworkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/confirm': {
       id: '/auth/confirm'
       path: '/auth/confirm'
@@ -352,6 +406,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMarketsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/mailerlite-webhook': {
+      id: '/api/public/mailerlite-webhook'
+      path: '/api/public/mailerlite-webhook'
+      fullPath: '/api/public/mailerlite-webhook'
+      preLoaderRoute: typeof ApiPublicMailerliteWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -363,6 +424,8 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AdminAccountRoute: AdminAccountRoute,
+  AdminEmailRoute: AdminEmailRoute,
+  AdminNetworkRoute: AdminNetworkRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   LSlugRoute: LSlugRoute,
   PocCheckAccountRoute: PocCheckAccountRoute,
@@ -371,6 +434,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   PocCheckIndexRoute: PocCheckIndexRoute,
   AdminMarketsSlugRoute: AdminMarketsSlugRoute,
+  ApiPublicMailerliteWebhookRoute: ApiPublicMailerliteWebhookRoute,
   AdminMarketsIndexRoute: AdminMarketsIndexRoute,
 }
 export const routeTree = rootRouteImport

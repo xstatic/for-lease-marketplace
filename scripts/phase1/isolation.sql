@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 40 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 46 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -405,5 +405,53 @@ BEGIN
   BEGIN UPDATE public.market_domains SET verification_status = 'verified' WHERE market_id = dab; RAISE EXCEPTION 'FAIL 40b: unknown verification status accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
 
-  RAISE EXCEPTION 'ALL 40 CHECKS PASSED (rolled back, no data kept)';
+  -- 41. Gate 3C/3D marketing, consent, network and directory tables are server-only
+  IF EXISTS (SELECT 1 FROM pg_class WHERE oid IN ('public.network_settings'::regclass, 'public.directory_hosts'::regclass,
+      'public.marketing_subscribers'::regclass, 'public.marketing_subscriptions'::regclass,
+      'public.marketing_consent_events'::regclass, 'public.mailerlite_webhook_events'::regclass) AND NOT relrowsecurity)
+     OR has_table_privilege('anon', 'public.marketing_subscribers', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.marketing_subscriptions', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.network_settings', 'SELECT')
+     OR has_table_privilege('anon', 'public.directory_hosts', 'SELECT')
+     THEN RAISE EXCEPTION 'FAIL 41: Gate 3C/3D private tables reachable from browsers'; END IF;
+
+  -- 42. FLIF is a directory host only, never a marketplace or market-domain record
+  IF (SELECT count(*) FROM public.directory_hosts WHERE hostname IN ('forleaseinflorida.com','www.forleaseinflorida.com')) <> 2
+     OR EXISTS (SELECT 1 FROM public.markets WHERE slug ILIKE '%florida%' OR display_name = 'For Lease In Florida')
+     OR EXISTS (SELECT 1 FROM public.market_domains WHERE hostname IN ('forleaseinflorida.com','www.forleaseinflorida.com'))
+     THEN RAISE EXCEPTION 'FAIL 42: FLIF marketplace records or incorrect directory hosts'; END IF;
+
+  -- 43. Brevard www is backfilled as an Unprovisioned redirect; regional statuses stay Prelaunch
+  IF NOT EXISTS (SELECT 1 FROM public.market_domains d JOIN public.markets m ON m.id=d.market_id
+      WHERE m.slug='brevardforlease' AND d.hostname='www.brevardforlease.com' AND d.role='redirect' AND d.verification_status='unprovisioned')
+     OR (SELECT count(*) FROM public.markets WHERE slug IN ('dab','mia') AND status='prelaunch') <> 2
+     THEN RAISE EXCEPTION 'FAIL 43: Brevard www or regional Prelaunch statuses changed'; END IF;
+
+  -- 44. normalized subscriber identity is unique and pending confirmation is not active
+  INSERT INTO public.marketing_subscribers (email, normalized_email, provider_status)
+    VALUES ('ISO-Gate3CD@example.com', 'iso-gate3cd@example.com', 'unconfirmed') RETURNING id INTO uid;
+  BEGIN INSERT INTO public.marketing_subscribers (email, normalized_email) VALUES ('other@example.com', 'iso-gate3cd@example.com');
+    RAISE EXCEPTION 'FAIL 44a: duplicate normalized subscriber accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+  INSERT INTO public.marketing_subscriptions (subscriber_id, market_id, group_id, source, status, consented_at)
+    VALUES (uid, dab, 'iso-group', 'registration', 'unconfirmed', now());
+  IF (SELECT status FROM public.marketing_subscriptions WHERE subscriber_id=uid) <> 'unconfirmed'
+     OR (SELECT confirmed_at FROM public.marketing_subscriptions WHERE subscriber_id=uid) IS NOT NULL
+     THEN RAISE EXCEPTION 'FAIL 44b: pending subscription treated as confirmed'; END IF;
+
+  -- 45. regional group removal does not alter global subscriber state; global unsubscribe is separate
+  UPDATE public.marketing_subscriptions SET status='unsubscribed', unsubscribed_at=now() WHERE subscriber_id=uid;
+  IF (SELECT provider_status FROM public.marketing_subscribers WHERE id=uid) <> 'unconfirmed'
+     THEN RAISE EXCEPTION 'FAIL 45a: regional removal changed global state'; END IF;
+  UPDATE public.marketing_subscribers SET provider_status='unsubscribed' WHERE id=uid;
+  INSERT INTO public.marketing_consent_events (subscriber_id, market_id, group_id, source, action)
+    VALUES (uid, dab, 'iso-group', 'mailerlite_webhook', 'unsubscribed');
+  IF (SELECT count(*) FROM public.marketing_consent_events WHERE subscriber_id=uid AND action='unsubscribed') <> 1
+     THEN RAISE EXCEPTION 'FAIL 45b: global unsubscribe history missing'; END IF;
+
+  -- 46. identical signed webhook deliveries have a permanent deduplication key
+  INSERT INTO public.mailerlite_webhook_events (event_key, event_type, processed_at) VALUES ('iso-webhook-hash', 'subscriber.active', now());
+  BEGIN INSERT INTO public.mailerlite_webhook_events (event_key, event_type) VALUES ('iso-webhook-hash', 'subscriber.active');
+    RAISE EXCEPTION 'FAIL 46: duplicate webhook event accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+
+  RAISE EXCEPTION 'ALL 46 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;

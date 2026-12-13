@@ -45,8 +45,9 @@ describe("dashboard market context", () => {
 });
 
 describe("sidebar shows only available modules", () => {
-  it("lists Overview, Market Manager and Security, each reachable on the management host", () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["Overview", "Market Manager", "Security"]);
+  it("lists only built modules, each reachable on the management host", () => {
+    expect(NAV_ITEMS.map((i) => i.to)).toEqual(["/admin", "/admin/markets", "/admin/network", "/admin/email"]);
     for (const i of NAV_ITEMS) expect(isManagementPathAllowed(i.to)).toBe(true);
+    expect(isManagementPathAllowed("/admin/account")).toBe(true); // My Account remains available without a Security sidebar item
   });
 });

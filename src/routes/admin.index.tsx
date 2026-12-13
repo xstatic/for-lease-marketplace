@@ -64,7 +64,7 @@ function Dashboard() {
   const s = d.summary;
   const scopeName = d.scope === "all" ? "All Marketplaces" : (d.allMarkets.find((m) => m.slug === d.scope)?.name ?? "");
   return (
-    <CommandShell title="Overview" markets={d.allMarkets} scope={d.scope}>
+    <CommandShell title="Dashboard" markets={d.allMarkets} scope={d.scope}>
       <p className="mb-6 text-sm text-muted-foreground">Showing {scopeName}</p>
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         <Card title="Marketplace health" value={s.markets.length}>
