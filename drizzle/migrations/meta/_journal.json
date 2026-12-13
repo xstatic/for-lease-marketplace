@@ -162,6 +162,13 @@
       "when": 1797199547596,
       "tag": "0022_gate3cd_webhook_secret_and_consent_index",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797200324394,
+      "tag": "0023_gate3cd_revoke_browser_table_privileges",
+      "breakpoints": true
     }
   ]
 }
