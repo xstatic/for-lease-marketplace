@@ -112,11 +112,13 @@
 - [ ] Owner UAT (signed-in Master Admin)
 
 ## Gate 3C/3D — Coming Soon, Maintenance, Email Marketing & FLIF (authorized December 13, 2026)
-- [ ] Reusable centrally managed Coming Soon pages with native MailerLite double opt-in
-- [ ] Marketplace and network maintenance controls with 503 responses and Master Admin access
-- [ ] Email Marketing Manager, shared subscription sync, signed webhooks and subscriber export
-- [ ] Dedicated FLIF directory hostname, branding, canonical metadata and subscriptions
-- [ ] Registration consent and Account Email Preferences
-- [ ] Approved account-menu, domain, status-color and footer housekeeping
-- [ ] Automated regressions, permanent isolation checks, typecheck, build and connected-host smoke tests
-- [ ] Publish, report actual credits and stop for owner UAT
+- [x] Reusable centrally managed Coming Soon pages with native MailerLite double opt-in
+- [x] Marketplace and network maintenance controls with 503 responses and Master Admin access
+- [x] Email Marketing Manager, shared subscription sync, signed webhooks and subscriber export
+- [x] Dedicated FLIF directory hostname, branding, canonical metadata and subscriptions
+- [x] Registration consent and Account Email Preferences
+- [x] Approved account-menu, domain, status-color and footer housekeeping
+- [x] 148 automated regressions, all 46 permanent isolation checks, clean builds, security scan and connected-host smoke tests
+- [x] Published and live FLIF, Coming Soon, redirect and maintenance restoration verified
+- [ ] Owner signed-in FLM UAT; register the webhook in Email Marketing and verify live confirmation/unsubscribe delivery (test-tool sessions lack domain binding)
+- [ ] Brevard external DNS remains unresolved; configure DNS before its domain can provision
