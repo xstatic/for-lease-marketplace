@@ -15,6 +15,7 @@ describe("market serving rules", () => {
   it("draft serves only Coming Soon and public infrastructure", () => {
     expect(d({ status: "draft", pathname: "/" })).toBe("serve");
     expect(d({ status: "draft", pathname: "/search", isTester: true })).toBe("not_found");
+    expect(d({ status: "draft", pathname: "/account" })).toBe("not_found");
   });
   it("archived is not served", () => expect(d({ status: "archived" })).toBe("not_found"));
   it("suspended shows the unavailable page", () => expect(d({ status: "suspended" })).toBe("suspended"));

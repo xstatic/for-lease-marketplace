@@ -6,7 +6,7 @@ import {
   accountStatus, consumeAction, requestJoin, requestRecovery, requestSignup, sessionIdOf, signInOnMarket,
 } from "./account.server";
 import { ACCOUNT_TYPES } from "./market-rules";
-import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
+import { requireDomainSession, requireMasterAdmin } from "./domain-session.middleware";
 import { clearSessionCookies, storeSessionCookies } from "./session-cookie.server";
 
 const creds = z.object({ email: z.string().trim().email().max(254), password: z.string().min(8).max(128) });

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
+import { requireDomainSession, requireMasterAdmin } from "./domain-session.middleware";
 import { STEP_UP_ACTIONS } from "./step-up-rules";
 
 const securityInput = z.object({ action: z.enum(STEP_UP_ACTIONS), resourceId: z.string().uuid().optional() });

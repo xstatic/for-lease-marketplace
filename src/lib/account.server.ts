@@ -150,9 +150,13 @@ export async function requestSignup(requestUrl: string, email: string, password:
         ...(marketing.regional && config?.mailerlite_group_id ? [{ marketId: market.id, groupId: config.mailerlite_group_id }] : []),
         ...(marketing.statewide && settings.statewide_mailerlite_group_id ? [{ marketId: null, groupId: settings.statewide_mailerlite_group_id }] : []),
       ];
-      const { recordAndSyncSubscription } = await import("./subscription.server");
-      const result = await recordAndSyncSubscription({ email, source: "registration", selections });
-      marketingMessage = result.ok ? " Also check your email for MailerLite’s separate marketing confirmation." : " Your marketing consent was recorded, but MailerLite synchronization needs a retry from Account Email Preferences.";
+      if (!selections.length) {
+        marketingMessage = " Marketing updates are not configured yet; account registration is unaffected.";
+      } else {
+        const { recordAndSyncSubscription } = await import("./subscription.server");
+        const result = await recordAndSyncSubscription({ email, source: "registration", selections });
+        marketingMessage = result.ok ? " Also check your email for MailerLite’s separate marketing confirmation." : " Your marketing consent was recorded, but MailerLite synchronization needs a retry from Account Email Preferences.";
+      }
     } catch (error) {
       console.error("Registration marketing sync failed", error instanceof Error ? error.message : "unknown");
       marketingMessage = " Account creation is unaffected; marketing synchronization can be retried from Account Email Preferences.";

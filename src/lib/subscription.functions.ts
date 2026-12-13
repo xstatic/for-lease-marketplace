@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { requireDomainSession } from "./domain-session.server";
+import { requireDomainSession } from "./domain-session.middleware";
 
 export const getAccountEmailPreferences = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth, requireDomainSession])

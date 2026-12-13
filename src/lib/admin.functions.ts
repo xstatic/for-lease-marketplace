@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { requireDomainSession } from "./domain-session.server";
+import { requireDomainSession } from "./domain-session.middleware";
 import { geographicMarketName } from "./market-names";
 
 /** Master Admin only: every market, read on the server with the privileged client. */

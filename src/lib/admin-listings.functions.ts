@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setCookie, deleteCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { requireDomainSession, requireMasterAdmin } from "./domain-session.server";
+import { requireDomainSession, requireMasterAdmin } from "./domain-session.middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { editorErrorMessage, saveListingSchema, VIEW_MODE_COOKIE } from "./listing-editor-rules";
 import { geographicMarketName } from "./market-names";

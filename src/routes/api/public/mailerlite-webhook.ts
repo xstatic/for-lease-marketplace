@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 const subscriber = z.object({ id: z.string().min(1).max(100), email: z.string().email().max(254), status: z.string().max(30) }).passthrough();
-const payload = z.object({
+const event = z.object({
   type: z.string().max(80).optional(),
   event: z.string().max(80).optional(),
   subscriber: subscriber.optional(),
@@ -10,8 +10,8 @@ const payload = z.object({
   id: z.string().max(100).optional(),
   email: z.string().email().max(254).optional(),
   status: z.string().max(30).optional(),
-  events: z.array(z.record(z.string(), z.unknown())).min(1).max(100).optional(),
 }).passthrough();
+const payload = event.extend({ events: z.array(event).min(1).max(100).optional() });
 
 export const Route = createFileRoute("/api/public/mailerlite-webhook")({
   server: {

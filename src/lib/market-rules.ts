@@ -39,7 +39,7 @@ export function decideServing(input: {
   if (status === "archived") return { kind: "not_found" };
   if (role === "redirect") return { kind: "redirect" };
   if (status === "draft") {
-    if (pathname === "/" || isOpenDuringPrelaunch(pathname)) return { kind: "serve" };
+    if (pathname === "/" || pathname === "/robots.txt" || pathname.startsWith("/_serverFn/") || pathname.startsWith("/assets/") || pathname.startsWith("/@") || pathname.startsWith("/src/") || pathname.startsWith("/node_modules/")) return { kind: "serve" };
     return { kind: "not_found" };
   }
   if (status === "suspended") return { kind: "suspended" };

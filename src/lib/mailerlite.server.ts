@@ -54,7 +54,7 @@ export async function removeMailerLiteGroup(subscriberId: string, groupId: strin
 
 export async function mailerLiteGroupSubscribers(groupId: string): Promise<MailerLiteSubscriber[]> {
   const rows: MailerLiteSubscriber[] = [];
-  for (let page = 1; page <= 20; page++) {
+  for (let page = 1; page <= 1000; page++) {
     const result = await request<{ data: MailerLiteSubscriber[]; meta?: { last_page?: number } }>(`/groups/${encodeURIComponent(groupId)}/subscribers?limit=100&page=${page}`);
     rows.push(...result.data);
     if (result.data.length < 100 || (result.meta?.last_page !== undefined && page >= result.meta.last_page)) break;

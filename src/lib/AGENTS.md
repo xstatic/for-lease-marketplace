@@ -23,3 +23,10 @@
 
 - Domain provisioning is checked by `domain-verify.server.ts`: public hostname only, DNS-over-HTTPS must return only public addresses, HTTPS with runtime certificate validation, `redirect: "manual"` (any 3xx fails), and an HMAC proof (key = market id, over host + nonce) from `VERIFY_PATH`, answered in `src/start.ts` before lifecycle gates. Creation records the result but never blocks; Prelaunch/Live run a fresh primary check inside `setStatus`. Why: verify DNS, TLS and correct marketplace without SSRF or leaking market ids.
 - Confirmations use `useConfirm` (`components/admin/ConfirmDialog.tsx`), never `window.confirm`; native selects get the global chevron rule at the end of `src/styles.css`. Why: owner UI standard.
+
+# Gate 3C/3D
+- FLIF hosts live in server-only `directory_hosts`, never `markets`/`market_domains`; `lookupDirectoryHost` handles primary/www before unknown-host routing. Why: a marketing directory has no marketplace identity or inventory.
+- Coming Soon copy/network maintenance/statewide group are in `network_settings`; per-market maintenance/group mappings stay on `markets`. Middleware returns branded 503 maintenance before lifecycle serving, with verified Master Admin and webhook exceptions. Why: centralized controls without weakening host isolation.
+- All marketing writes use `subscription.server.ts` and native MailerLite account double opt-in; no status/double_optin override, Resend confirmation, or custom tokens. Subscriber/group/consent/webhook tables are service-role-only. Why: one consent and synchronization contract across every source.
+- MailerLite webhook HMAC uses the raw body and generated secret in server-only settings; identical bodies dedupe by SHA-256. Group removal never changes global status, and activation excludes explicitly removed groups. Why: reliable synchronization without loops or re-subscription.
+- Client-reachable functions import session middleware from `domain-session.middleware.ts`; its stripped server callbacks dynamically load `domain-session.server.ts`. Why: static server imports block browser hydration.

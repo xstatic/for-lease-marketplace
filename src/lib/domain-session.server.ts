@@ -1,5 +1,3 @@
-import { createMiddleware } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hostnameFromUrl, lookupHost, type ResolvedMarket } from "./market.server";
 import { sessionIsActive } from "./session-rules";
@@ -78,18 +76,3 @@ export async function adminSessionFromCookie(request: Request): Promise<ActiveDo
   return session;
 }
 
-export const requireMasterAdmin = createMiddleware({ type: "function" }).server(async ({ next, context }) => {
-  const { userId } = context as unknown as { userId?: string };
-  if (!userId || !(await isMasterAdmin(userId))) throw new Error("Forbidden");
-  return next();
-});
-
-/** Add after requireSupabaseAuth on private server functions. */
-export const requireDomainSession = createMiddleware({ type: "function" }).server(async ({ next, context }) => {
-  const request = getRequest();
-  const { userId } = context as unknown as { userId?: string };
-  if (!userId) throw new Error("Unauthorized: authenticated user context is required");
-  const token = (request.headers.get("authorization") ?? "").replace("Bearer ", "");
-  const session = await requireActiveDomainSession(request, userId, sessionIdFromAccessToken(token));
-  return next({ context: { domainSession: session } });
-});

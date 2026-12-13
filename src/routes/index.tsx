@@ -48,6 +48,7 @@ export const Route = createFileRoute("/")({
           { property: "og:title", content: title }, { property: "og:description", content: description },
           { property: "og:type", content: "website" }, { property: "og:url", content: `https://${loaderData.comingSoon.hostname}/` },
           { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex, nofollow" },
+          { property: "og:image", content: loaderData.comingSoon.imageUrl || hero.url }, { name: "twitter:image", content: loaderData.comingSoon.imageUrl || hero.url },
         ],
         links: [{ rel: "canonical", href: `https://${loaderData.comingSoon.hostname}/` }],
       };

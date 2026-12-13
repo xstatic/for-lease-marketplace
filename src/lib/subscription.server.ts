@@ -165,9 +165,11 @@ export async function flifSubscription(requestUrl: string, email: string, market
   const directory = await lookupDirectoryHost(hostnameFromUrl(requestUrl));
   if (!directory || directory.role !== "primary") return { ok: false, status: "unconfirmed" as const, message: "This subscription form is not available." };
   const settings = await networkSettings();
-  const { data: markets } = marketIds.length
-    ? await supabaseAdmin.from("markets").select("id, mailerlite_group_id, status").in("id", uniqueStrings(marketIds)).eq("kind", "regional")
+  const requestedIds = uniqueStrings(marketIds);
+  const { data: markets } = requestedIds.length
+    ? await supabaseAdmin.from("markets").select("id, mailerlite_group_id, status").in("id", requestedIds).eq("kind", "regional")
     : { data: [] };
+  if ((markets ?? []).length !== requestedIds.length) return { ok: false, status: "unconfirmed" as const, message: "A selected marketplace subscription is not available." };
   const selections: GroupSelection[] = (markets ?? []).flatMap((m) => m.mailerlite_group_id && m.status !== "archived" && m.status !== "suspended"
     ? [{ marketId: m.id, groupId: m.mailerlite_group_id }] : []);
   if (statewide && settings.statewide_mailerlite_group_id)
@@ -255,12 +257,18 @@ export async function processMailerLiteEvent(rawBody: string): Promise<void> {
   const globalEvent = ["subscriber.unsubscribed", "subscriber.bounced", "subscriber.spam_reported", "subscriber.deleted", "subscriber.active", "subscriber.updated"].includes(eventType);
   if (globalEvent) {
     await supabaseAdmin.from("marketing_subscribers").update({ provider_subscriber_id: providerId ?? subscriber.provider_subscriber_id, provider_status: status, sync_status: "synced", sync_error: null, last_synced_at: now, updated_at: now }).eq("id", subscriber.id);
-    await supabaseAdmin.from("marketing_subscriptions").update({
+    const update = {
       status,
       confirmed_at: status === "active" ? now : null,
       unsubscribed_at: status === "unsubscribed" ? now : null,
       sync_status: "synced", sync_error: null, last_synced_at: now, updated_at: now,
-    }).eq("subscriber_id", subscriber.id);
+    };
+    if (status === "active" || status === "unconfirmed") {
+      // Confirmation activates newly pending consent and existing active groups, never a group explicitly removed earlier.
+      await supabaseAdmin.from("marketing_subscriptions").update(update).eq("subscriber_id", subscriber.id).neq("status", "unsubscribed");
+    } else {
+      await supabaseAdmin.from("marketing_subscriptions").update(update).eq("subscriber_id", subscriber.id);
+    }
   }
   if (groupId && (eventType === "subscriber.added_to_group" || eventType === "subscriber.removed_from_group")) {
     const { data: market } = await supabaseAdmin.from("markets").select("id").eq("mailerlite_group_id", groupId).maybeSingle();
@@ -280,7 +288,7 @@ export async function processMailerLiteEvent(rawBody: string): Promise<void> {
   }
   if (globalEvent) {
     const { data: subs } = await supabaseAdmin.from("marketing_subscriptions").select("market_id, group_id").eq("subscriber_id", subscriber.id);
-    const action = eventType === "subscriber.unsubscribed" ? "unsubscribed" : eventType === "subscriber.bounced" ? "bounced" : eventType === "subscriber.spam_reported" ? "spam_reported" : eventType === "subscriber.deleted" ? "deleted" : "confirmed";
+    const action = eventType === "subscriber.unsubscribed" ? "unsubscribed" : eventType === "subscriber.bounced" ? "bounced" : eventType === "subscriber.spam_reported" ? "spam_reported" : eventType === "subscriber.deleted" ? "deleted" : status === "active" ? "confirmed" : "opt_in";
     for (const sub of subs ?? []) await supabaseAdmin.from("marketing_consent_events").insert({ subscriber_id: subscriber.id, market_id: sub.market_id, group_id: sub.group_id, source: "mailerlite_webhook", action, occurred_at: now });
   }
 }
