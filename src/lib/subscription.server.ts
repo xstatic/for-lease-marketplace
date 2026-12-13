@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { networkSettings } from "./network-settings.server";
 import { listMailerLiteGroups, removeMailerLiteGroup, upsertMailerLiteSubscriber } from "./mailerlite.server";
 import {
-  mayRequestMarketing, normalizeEmail, statusFromWebhook, subscriptionMessage, uniqueStrings,
+  mayRequestMarketing, normalizeEmail, statusFromWebhook, subscriptionMessage, uniqueStrings, webhookSubscriptionScope,
   type MarketingSource, type SubscriberStatus,
 } from "./gate3cd-rules";
 
@@ -263,7 +263,7 @@ export async function processMailerLiteEvent(rawBody: string): Promise<void> {
       unsubscribed_at: status === "unsubscribed" ? now : null,
       sync_status: "synced", sync_error: null, last_synced_at: now, updated_at: now,
     };
-    if (status === "active" || status === "unconfirmed") {
+    if (webhookSubscriptionScope(status) === "exclude-unsubscribed") {
       // Confirmation activates newly pending consent and existing active groups, never a group explicitly removed earlier.
       await supabaseAdmin.from("marketing_subscriptions").update(update).eq("subscriber_id", subscriber.id).neq("status", "unsubscribed");
     } else {

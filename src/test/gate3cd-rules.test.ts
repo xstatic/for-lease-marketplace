@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   comingSoonCopy, directoryOrder, FLIF_DESCRIPTOR, FLIF_HOST, FLIF_NAME, maintenanceActive,
-  mayRequestMarketing, statusFromWebhook, subscriptionMessage, subscriberCsv, uniqueStrings,
+  mayRequestMarketing, statusFromWebhook, subscriptionMessage, subscriberCsv, uniqueStrings, webhookSubscriptionScope,
 } from "@/lib/gate3cd-rules";
 
 describe("Gate 3C/3D public content rules", () => {
@@ -34,6 +34,11 @@ describe("MailerLite subscription states", () => {
     expect(statusFromWebhook("subscriber.removed_from_group", "active")).toBe("unsubscribed");
     expect(statusFromWebhook("subscriber.added_to_group", "active")).toBe("active");
     expect(statusFromWebhook("subscriber.unsubscribed", "active")).toBe("unsubscribed");
+  });
+  it("later confirmation preserves an explicitly removed group", () => {
+    expect(webhookSubscriptionScope("active")).toBe("exclude-unsubscribed");
+    expect(webhookSubscriptionScope("unconfirmed")).toBe("exclude-unsubscribed");
+    expect(webhookSubscriptionScope("unsubscribed")).toBe("all");
   });
   it("allows fresh consent after global unsubscribe but never automatically reactivates bounced or spam addresses", () => {
     expect(mayRequestMarketing("unsubscribed")).toBe(true);

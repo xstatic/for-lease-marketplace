@@ -64,6 +64,10 @@ export function subscriberCsv(rows: { email: string; status: string; groups?: st
   return ["email,status", ...rows.map((r) => `${csvCell(r.email)},${csvCell(r.status)}`)].join("\r\n");
 }
 
+export function webhookSubscriptionScope(status: SubscriberStatus): "exclude-unsubscribed" | "all" {
+  return status === "active" || status === "unconfirmed" ? "exclude-unsubscribed" : "all";
+}
+
 /** Directory ordering is shared by FLM and FLIF: Live first, then upcoming, alphabetical within each. */
 export function directoryOrder(a: { status: string; name: string }, b: { status: string; name: string }): number {
   return (a.status === "live" ? 0 : 1) - (b.status === "live" ? 0 : 1) || a.name.localeCompare(b.name);
