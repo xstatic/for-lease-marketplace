@@ -40,7 +40,9 @@ async def run(args):
                         continue
                     response = await page.goto(f"https://{host}/", wait_until="networkidle")
                     assert response is not None
-                    expected = 404 if role == "reserved" or status in ("draft", "archived", "prelaunch") else 503 if status == "suspended" else 200
+                    # Gate 3C: regional Being Provisioned/Prelaunch homepages serve the Coming Soon page to visitors.
+                    coming_soon = domain["kind"] == "regional" and status in ("draft", "prelaunch")
+                    expected = 404 if role == "reserved" or status == "archived" or (status in ("draft", "prelaunch") and not coming_soon) else 503 if status == "suspended" else 200
                     assert response.status == expected, f"{host}: homepage status {response.status}, expected {expected}"
                     assert "This page didn't load" not in await page.locator("body").inner_text(), f"{host}: fallback page"
                     assert "noindex" in response.headers.get("x-robots-tag", ""), f"{host}: noindex missing"
