@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import { accountPreferencesInput, parseSubscriptionInput, safeSubscription } from "./subscription-input";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireDomainSession } from "./domain-session.middleware";
 
@@ -12,8 +12,8 @@ export const getAccountEmailPreferences = createServerFn({ method: "GET" })
 
 export const saveAccountEmailPreferences = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth, requireDomainSession])
-  .inputValidator((d) => z.object({ marketIds: z.array(z.string().uuid()).max(100), statewide: z.boolean() }).parse(d))
+  .inputValidator((d) => parseSubscriptionInput(accountPreferencesInput, d))
   .handler(async ({ context, data }) => {
     const { saveAccountPreferences } = await import("./subscription.server");
-    return saveAccountPreferences(context.userId, data.marketIds, data.statewide);
+    return safeSubscription("Account email preferences", () => saveAccountPreferences(context.userId, data.marketIds, data.statewide));
   });

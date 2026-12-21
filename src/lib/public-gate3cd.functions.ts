@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { z } from "zod";
+import { comingSoonSubscriptionInput, flifSubscriptionInput, parseSubscriptionInput, safeSubscription } from "./subscription-input";
 
 export const getComingSoonPage = createServerFn({ method: "GET" }).handler(async () => {
   const { comingSoonPage } = await import("./public-gate3cd.server");
@@ -13,19 +13,17 @@ export const getFlifHomepage = createServerFn({ method: "GET" }).handler(async (
 });
 
 export const subscribeComingSoon = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ email: z.string().trim().email().max(254) }).parse(d))
+  .inputValidator((d) => parseSubscriptionInput(comingSoonSubscriptionInput, d))
   .handler(async ({ data }) => {
     const { comingSoonSubscription } = await import("./subscription.server");
-    return comingSoonSubscription(getRequest().url, data.email);
+    const url = getRequest().url;
+    return safeSubscription("Coming Soon subscription", () => comingSoonSubscription(url, data.email));
   });
 
 export const subscribeFlif = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({
-    email: z.string().trim().email().max(254),
-    marketIds: z.array(z.string().uuid()).max(100),
-    statewide: z.boolean(),
-  }).parse(d))
+  .inputValidator((d) => parseSubscriptionInput(flifSubscriptionInput, d))
   .handler(async ({ data }) => {
     const { flifSubscription } = await import("./subscription.server");
-    return flifSubscription(getRequest().url, data.email, data.marketIds, data.statewide);
+    const url = getRequest().url;
+    return safeSubscription("FLIF subscription", () => flifSubscription(url, data.email, data.marketIds, data.statewide));
   });

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Bell, Mail } from "lucide-react";
 import { subscribeComingSoon, subscribeFlif } from "@/lib/public-gate3cd.functions";
 import type { ManagementDirectoryItem } from "@/lib/management.server";
+import { consumerErrorMessage } from "@/lib/subscription-input";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Checkbox } from "./ui/checkbox";
@@ -22,7 +23,7 @@ export function ComingSoonSubscription({ configured }: { configured: boolean }) 
     if (busy) return;
     setBusy(true); setResult(null);
     try { setResult(await subscribe({ data: { email } })); }
-    catch { setResult({ ok: false, status: "unconfirmed", message: "Your subscription could not be submitted. Please try again." }); }
+    catch (e) { setResult({ ok: false, status: "unconfirmed", message: consumerErrorMessage(e) }); }
     finally { setBusy(false); }
   };
   if (!configured) return <p className="mt-6 text-sm text-muted-foreground">Launch notifications are not configured yet.</p>;
@@ -33,7 +34,7 @@ export function ComingSoonSubscription({ configured }: { configured: boolean }) 
         <Input id="launch-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Your email address" className="h-12 flex-1 bg-background" />
         <Button type="submit" size="lg" disabled={busy} className="h-12"><Bell />{busy ? "Submitting…" : "Notify Me When You Launch"}</Button>
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">By submitting, you agree to receive marketplace launch and marketing emails. Privacy and terms: your email is used only for these updates and processed by MailerLite; it is not sold. MailerLite will send a confirmation email, and every marketing email includes an unsubscribe link.</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">By submitting, you agree to receive marketplace launch and marketing emails. Your email is used only for these updates and is never sold. We&apos;ll send you an email to confirm your subscription, and every marketing email includes an unsubscribe link.</p>
       <SubscriptionStatus result={result} />
     </form>
   );
@@ -55,7 +56,7 @@ export function FlifSubscription({ markets, statewideConfigured }: { markets: Ma
     if (busy) return;
     setBusy(true); setResult(null);
     try { setResult(await subscribe({ data: { email, marketIds: [...selected], statewide } })); }
-    catch { setResult({ ok: false, status: "unconfirmed", message: "Your subscription could not be submitted. Please try again." }); }
+    catch (e) { setResult({ ok: false, status: "unconfirmed", message: consumerErrorMessage(e) }); }
     finally { setBusy(false); }
   };
   return (
@@ -75,7 +76,7 @@ export function FlifSubscription({ markets, statewideConfigured }: { markets: Ma
       </fieldset>
       {statewideConfigured && <label className="mt-5 flex items-start gap-3 rounded-lg border border-border bg-background p-3 text-sm"><Checkbox checked={statewide} onCheckedChange={(v) => setStatewide(v === true)} /><span><strong>Florida Statewide</strong><span className="mt-1 block text-xs text-muted-foreground">Statewide rental updates, news and new marketplace announcements.</span></span></label>}
       <Button type="submit" size="lg" className="mt-5 w-full" disabled={busy}><Mail />{busy ? "Submitting…" : "Confirm My Email Preferences"}</Button>
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">All selections are optional. By submitting, you consent to marketing email for only the selections checked above. MailerLite will send one confirmation email. You can manage preferences or unsubscribe at any time.</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">All selections are optional. By submitting, you consent to marketing email for only the selections checked above. We&apos;ll send you one email to confirm your subscription. You can change your preferences or unsubscribe at any time using the link in any of our marketing emails.</p>
       <SubscriptionStatus result={result} />
     </form>
   );

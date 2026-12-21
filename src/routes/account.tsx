@@ -131,7 +131,7 @@ function AccountPage() {
                 <legend className="px-1 font-medium">Optional email updates</legend>
                 <label className="flex items-start gap-2"><input type="checkbox" checked={regionalMarketing} onChange={(e) => setRegionalMarketing(e.target.checked)} />I&apos;d like to receive rental updates, local news and marketing communications from {hostMarketName}.</label>
                 <label className="flex items-start gap-2"><input type="checkbox" checked={statewideMarketing} onChange={(e) => setStatewideMarketing(e.target.checked)} />I&apos;d like to receive statewide rental updates, news and new marketplace announcements from For Lease In Florida.</label>
-                <p className="text-xs text-muted-foreground">You can manage your email preferences or unsubscribe at any time. MailerLite sends a separate confirmation for marketing emails.</p>
+                <p className="text-xs text-muted-foreground">You can manage your email preferences or unsubscribe at any time. You&apos;ll receive a separate email to confirm your marketing subscriptions.</p>
               </fieldset>}
               <button className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" type="submit" disabled={busy}>
                 {mode === "signin" ? "Sign in" : mode === "signup" ? "Create free account" : "Send reset email"}

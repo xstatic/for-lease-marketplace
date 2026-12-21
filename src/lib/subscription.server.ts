@@ -137,13 +137,14 @@ export async function recordAndSyncSubscription(input: {
     return { ok: true, status: providerStatus, message: subscriptionMessage(providerStatus) };
   } catch (error) {
     const message = error instanceof Error ? error.message : "MailerLite synchronization failed";
+    console.error("Marketing subscription synchronization failed", message);
     await supabaseAdmin.from("marketing_subscribers").update({ sync_status: "failed", sync_error: message, updated_at: now }).eq("id", subscriber.id);
     await supabaseAdmin.from("marketing_subscriptions").update({ sync_status: "failed", sync_error: message, updated_at: now })
       .eq("subscriber_id", subscriber.id).in("group_id", selections.map((s) => s.groupId));
     return {
       ok: false,
       status: subscriber.provider_status,
-      message: "Your consent was recorded, but MailerLite could not be synchronized. Please retry; no subscription is confirmed yet.",
+      message: "We received your request but couldn't finish setting up your subscription. Please try again; no subscription is confirmed yet.",
       syncError: message,
     };
   }
@@ -192,7 +193,7 @@ export async function accountPreferences(userId: string) {
     : { data: [] };
   const stateFor = (groupId: string) => {
     const row = (subscriptions ?? []).find((s) => s.group_id === groupId);
-    return { selected: row ? row.status !== "unsubscribed" && row.status !== "deleted" : false, status: row?.status ?? "unsubscribed", syncStatus: row?.sync_status ?? null, syncError: row?.sync_error ?? null };
+    return { selected: row ? row.status !== "unsubscribed" && row.status !== "deleted" : false, status: row?.status ?? "unsubscribed", syncStatus: row?.sync_status ?? null };
   };
   return {
     email,
@@ -227,12 +228,13 @@ export async function saveAccountPreferences(userId: string, selectedMarketIds: 
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Group removal failed";
+    console.error("Marketing group removal failed", message);
     if (subscriber) await supabaseAdmin.from("marketing_subscriptions").update({ sync_status: "failed", sync_error: message, updated_at: now })
       .eq("subscriber_id", subscriber.id).in("group_id", removals.map((r) => r.groupId));
-    return { ok: false, status: subscriber?.provider_status ?? "unconfirmed", message: "Some group removals could not be synchronized. Please retry.", syncError: message };
+    return { ok: false, status: subscriber?.provider_status ?? "unconfirmed", message: "Some of your changes could not be saved. Please try again.", syncError: message };
   }
 
-  if (!selections.length) return { ok: true, status: subscriber?.provider_status ?? "unsubscribed", message: "Your regional and statewide marketing preferences are cleared. MailerLite global unsubscribe settings are unchanged." };
+  if (!selections.length) return { ok: true, status: subscriber?.provider_status ?? "unsubscribed", message: "Your regional and statewide email subscriptions have been removed." };
   return recordAndSyncSubscription({ email: prefs.email, userId, source: "account_preferences", selections });
 }
 

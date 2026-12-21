@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getAccountEmailPreferences, saveAccountEmailPreferences } from "@/lib/subscription.functions";
+import { consumerErrorMessage } from "@/lib/subscription-input";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 
@@ -23,7 +24,7 @@ export function AccountEmailPreferences() {
       setSelected(new Set(data.markets.filter((m) => m.selected).map((m) => m.id)));
       setStatewide(data.statewide?.selected ?? false);
       setError("");
-    } catch (e) { setError(e instanceof Error ? e.message : "Email preferences could not be loaded"); }
+    } catch { setError("Your email preferences could not be loaded. Please refresh the page and try again."); }
   }, [load]);
   useEffect(() => { void refresh(); }, [refresh]);
   const toggle = (id: string, checked: boolean) => setSelected((current) => { const next = new Set(current); if (checked) next.add(id); else next.delete(id); return next; });
@@ -31,10 +32,10 @@ export function AccountEmailPreferences() {
     if (busy) return;
     setBusy(true); setResult(null);
     try { const r = await save({ data: { marketIds: [...selected], statewide } }); setResult(r); await refresh(); }
-    catch (e) { setResult({ ok: false, status: "unconfirmed", message: e instanceof Error ? e.message : "Preferences could not be saved" }); }
+    catch (e) { setResult({ ok: false, status: "unconfirmed", message: consumerErrorMessage(e) }); }
     finally { setBusy(false); }
   };
-  const statusLabel = (status: string, syncStatus: string | null) => syncStatus === "failed" ? "Synchronization failed — retry" : status === "active" ? "Active" : status === "unconfirmed" ? "Pending MailerLite confirmation" : status === "unsubscribed" ? "Not subscribed" : status;
+  const statusLabel = (status: string, syncStatus: string | null) => syncStatus === "failed" ? "Not saved yet — please save again" : status === "active" ? "Active" : status === "unconfirmed" ? "Pending email confirmation" : status === "unsubscribed" ? "Not subscribed" : status;
   return (
     <section className="rounded-lg border border-border bg-card p-5" aria-labelledby="email-preferences">
       <h2 id="email-preferences" className="text-lg font-semibold">Account Email Preferences</h2>
@@ -42,7 +43,7 @@ export function AccountEmailPreferences() {
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       {!prefs && !error && <p className="mt-4 text-sm text-muted-foreground">Loading preferences…</p>}
       {prefs && <>
-        {prefs.providerStatus === "unsubscribed" && <p className="mt-3 rounded border border-border p-3 text-sm">You are globally unsubscribed in MailerLite. Saving a new selection requests fresh confirmed consent; it does not reactivate you automatically.</p>}
+        {prefs.providerStatus === "unsubscribed" && <p className="mt-3 rounded border border-border p-3 text-sm">You have unsubscribed from all marketing emails. Saving a new selection sends a new confirmation email; you won&apos;t be subscribed again until you confirm.</p>}
         <fieldset className="mt-5">
           <legend className="text-sm font-semibold">Regional subscriptions</legend>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -52,7 +53,7 @@ export function AccountEmailPreferences() {
           <div className="mt-3 grid gap-3">
             {prefs.markets.map((m) => <label key={m.id} className="flex items-start gap-3 rounded border border-border p-3 text-sm">
               <Checkbox checked={selected.has(m.id)} onCheckedChange={(v) => toggle(m.id, v === true)} />
-              <span><strong>{m.name}</strong><span className="mt-1 block text-xs text-muted-foreground">{statusLabel(m.status, m.syncStatus)}</span>{m.syncError && <span className="mt-1 block text-xs text-destructive">{m.syncError}</span>}</span>
+              <span><strong>{m.name}</strong><span className="mt-1 block text-xs text-muted-foreground">{statusLabel(m.status, m.syncStatus)}</span></span>
             </label>)}
           </div>
         </fieldset>
@@ -61,7 +62,7 @@ export function AccountEmailPreferences() {
           <span><strong>Florida Statewide — For Lease In Florida</strong><span className="mt-1 block text-xs text-muted-foreground">Statewide rental updates, news and new marketplace announcements. {statusLabel(prefs.statewide.status, prefs.statewide.syncStatus)}</span></span>
         </label>}
         <Button type="button" className="mt-5" disabled={busy} onClick={() => void submit()}>{busy ? "Saving…" : "Save Email Preferences"}</Button>
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">New subscriptions use MailerLite’s native confirmation. Regional removal does not globally unsubscribe you. To stop all MailerLite marketing, use the unsubscribe link in any marketing email.</p>
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">New subscriptions require email confirmation. You can change your individual subscriptions here or unsubscribe from all marketing emails using the unsubscribe link in any of our marketing emails.</p>
         {result && <p role="status" className={`mt-3 rounded border p-3 text-sm ${result.ok ? "border-primary" : "border-destructive"}`}>{result.message}</p>}
       </>}
     </section>

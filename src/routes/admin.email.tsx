@@ -39,19 +39,21 @@ function EmailMarketingPage() {
     toast.success("Subscriber export downloaded");
   });
   const groupSelect = (value: string | null, onChange: (value: string | null) => void) => <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} className="h-9 rounded-md border border-input bg-card px-2 text-sm"><option value="">Not assigned</option>{data.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>;
+  const statewideGroup = data.groups.find((g) => g.id === data.settings.statewide_mailerlite_group_id);
   return (
     <CommandShell title="Email Marketing" markets={data.markets.map((m) => ({ slug: m.slug, name: geographicMarketName(m.display_name) }))} scope={scope}>
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="MailerLite connection">
-          <p className={`flex items-center gap-2 text-sm font-medium ${data.connection === "connected" ? "text-primary" : "text-destructive"}`}>{data.connection === "connected" ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}{data.connection === "connected" ? "Connected" : "Connection error"}</p>
+          <p className={`flex items-center gap-2 text-sm font-medium ${data.connection === "connected" ? "text-success" : "text-destructive"}`}>{data.connection === "connected" ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}{data.connection === "connected" ? "Connected" : "Connection error"}</p>
           {"connectionError" in data && data.connectionError && <p role="alert" className="mt-2 text-sm text-destructive">{data.connectionError}</p>}
           <p className="mt-2 text-xs text-muted-foreground">Existing groups only. Campaign creation, design, sending, automation and reporting stay in MailerLite.</p>
         </Panel>
         <Panel title="Subscription webhook" note={data.settings.mailerlite_webhook_url ? `Registered at ${data.settings.mailerlite_webhook_url}` : "Register once after deployment. Existing matching webhooks are reused, never duplicated."}>
-          <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-2 py-1 text-xs ${data.settings.mailerlite_webhook_id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{data.settings.mailerlite_webhook_id ? "Registered" : "Not registered"}</span><Button type="button" disabled={busy} onClick={() => void run(async () => { const r = await register(); if ("error" in r) toast.error(r.error); else toast.success("MailerLite webhook registered and secured"); })}><PlugZap />Register / Refresh Webhook</Button></div>
+          <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-2 py-1 text-xs ${data.settings.mailerlite_webhook_id ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground"}`}>{data.settings.mailerlite_webhook_id ? "Registered" : "Not registered"}</span><Button type="button" disabled={busy} onClick={() => void run(async () => { const r = await register(); if ("error" in r) toast.error(r.error); else toast.success("MailerLite webhook registered and secured"); })}><PlugZap />Register / Refresh Webhook</Button></div>
         </Panel>
       </div>
       <Panel title="Florida Statewide group" note="Used for statewide rental updates, news and new marketplace announcements. No separate announcements group is created.">
+        <p className="mb-3 text-xs text-muted-foreground">{statewideGroup ? `${statewideGroup.active_count} active · ${statewideGroup.unconfirmed_count ?? 0} pending confirmation` : "No MailerLite group assigned"}</p>
         <div className="flex flex-wrap items-center gap-3">{groupSelect(data.settings.statewide_mailerlite_group_id, (v) => saveGroup(null, v))}{data.settings.statewide_mailerlite_group_id && <><Button type="button" variant="outline" size="sm" onClick={() => download(data.settings.statewide_mailerlite_group_id!)}><Download />Export</Button><a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={`https://app.mailerlite.com/subscribers/groups/${data.settings.statewide_mailerlite_group_id}`} target="_blank" rel="noreferrer">Open in MailerLite<ExternalLink className="size-3" /></a></>}</div>
       </Panel>
       <Panel title="Marketplace group assignments">

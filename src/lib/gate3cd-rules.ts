@@ -52,7 +52,7 @@ export function statusFromWebhook(eventType: string, subscriberStatus: string | 
 
 export function subscriptionMessage(status: SubscriberStatus): string {
   if (status === "active") return "Your email preferences are active.";
-  return "Check your email to confirm your subscription with MailerLite. Your subscription is pending until you confirm.";
+  return "Check your email to confirm your subscription. Your subscription is pending until you confirm.";
 }
 
 export function csvCell(value: unknown): string {

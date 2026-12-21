@@ -13,6 +13,10 @@ export function CorporateAttribution({ dark = false }: { dark?: boolean }) {
   return <p className={`text-xs ${dark ? "text-muted-foreground" : "text-muted-foreground"}`}>Owned and operated by X-Static Media Group.</p>;
 }
 
+export function NetworkAttribution() {
+  return <p className="mt-1 text-xs text-muted-foreground">Part of the <a href="https://forleaseinflorida.com" className="underline">For Lease In Florida</a> rental network.</p>;
+}
+
 export function ComingSoonPage({ data }: { data: ComingSoonData }) {
   return (
     <main className="min-h-screen bg-background font-sans text-foreground" style={{ "--primary": data.brandColor } as CSSProperties}>
@@ -27,7 +31,7 @@ export function ComingSoonPage({ data }: { data: ComingSoonData }) {
             <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">{data.description}</p>
             {data.coverage.length > 0 && <p className="mt-4 text-xs leading-relaxed text-muted-foreground"><strong className="text-foreground">Geographic coverage:</strong> {data.coverage.join(" · ")}</p>}
             <ComingSoonSubscription configured={data.subscriptionConfigured} />
-            <div className="mt-8 border-t border-border pt-5"><CorporateAttribution /></div>
+            <div className="mt-8 border-t border-border pt-5"><CorporateAttribution /><NetworkAttribution /></div>
           </div>
         </div>
       </section>
