@@ -1,0 +1,133 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.2.0",
+  "workflowId": "mailerlite-webhook",
+  "description": "Updates email subscription records after MailerLite reports a subscriber change.",
+  "workflowVersion": "v1",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "eventKey": {
+        "pattern": "^[a-f0-9]{64}$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "eventKey"
+    ],
+    "type": "object"
+  },
+  "triggers": [],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Load the stored event",
+        "step": {
+          "stepId": "load-event",
+          "description": "Reads the saved MailerLite notification and lists the subscribers it mentions. Does nothing more when the notification was already fully processed.",
+          "executionPolicy": {
+            "maxAttempts": 5,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 2000,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-1",
+        "label": "Subscribers in the event",
+        "loop": {
+          "groupId": "subscribers",
+          "step": {
+            "stepIdTemplate": "reconcile-{subscriber.key}",
+            "description": "Reads the subscriber's current status and groups from MailerLite and updates the marketplace's subscription records to match.\n- Records a consent history entry only when a subscription's status actually changes, so repeats never add duplicates.\n- Never changes where a subscription originally came from.\n- Never reactivates a group the person removed themselves, unless MailerLite reports they were added to it again.\n- Ignores a state older than one already applied.",
+            "executionPolicy": {
+              "maxAttempts": 5,
+              "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+              "retryBaseMs": 2000,
+              "hasCustomShouldRetry": false
+            }
+          }
+        }
+      },
+      {
+        "id": "node-2",
+        "label": "Mark the event processed",
+        "step": {
+          "stepId": "mark-processed",
+          "description": "Marks the saved notification as processed, only after every subscriber in it was updated successfully.",
+          "executionPolicy": {
+            "maxAttempts": 5,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 2000,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-3",
+        "label": "Processing failed after all automatic retries",
+        "branch": {
+          "branchId": "processing-failed",
+          "condition": "failure !== null",
+          "description": "Processing failed after all automatic retries"
+        }
+      },
+      {
+        "id": "node-4",
+        "label": "Record the failure",
+        "step": {
+          "stepId": "record-failure",
+          "description": "Saves why processing failed and leaves the notification unprocessed, so it can be run again safely from Workflows.",
+          "executionPolicy": {
+            "maxAttempts": 3,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 1000,
+            "hasCustomShouldRetry": false
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      },
+      {
+        "source": "node-1",
+        "target": "node-2",
+        "order": {}
+      },
+      {
+        "source": "node-2",
+        "target": "node-3",
+        "order": {}
+      },
+      {
+        "source": "node-0",
+        "target": "node-3",
+        "order": {}
+      },
+      {
+        "source": "node-1",
+        "target": "node-3",
+        "order": {}
+      },
+      {
+        "source": "node-3",
+        "target": "node-4",
+        "branch": {
+          "outcome": true
+        }
+      }
+    ],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}
