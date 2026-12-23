@@ -8,8 +8,10 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { workflowsPlugin } from "@lovable.dev/workflows-sdk/vite";
 
 export default defineConfig({
+  plugins: [workflowsPlugin()],
   vite: {
     // Local acceptance tests use the real management host; market resolution and access gates still apply.
     server: { allowedHosts: ["forleasemanager.com", "www.forleasemanager.com", "daytonabeachforlease.com", "www.daytonabeachforlease.com", "miamibeachforlease.com", "www.miamibeachforlease.com", "brevardforlease.com", "www.brevardforlease.com", "forleaseinflorida.com", "www.forleaseinflorida.com"] },

@@ -593,6 +593,7 @@ export type Database = {
           error: string | null
           event_key: string
           event_type: string
+          payload: Json | null
           processed_at: string | null
           received_at: string
         }
@@ -601,6 +602,7 @@ export type Database = {
           error?: string | null
           event_key: string
           event_type: string
+          payload?: Json | null
           processed_at?: string | null
           received_at?: string
         }
@@ -608,6 +610,7 @@ export type Database = {
           error?: string | null
           event_key?: string
           event_type?: string
+          payload?: Json | null
           processed_at?: string | null
           received_at?: string
         }
@@ -887,8 +890,10 @@ export type Database = {
           id: string
           last_synced_at: string | null
           normalized_email: string
+          provider_observed_at: string | null
           provider_status: string
           provider_subscriber_id: string | null
+          provider_updated_at: string | null
           sync_error: string | null
           sync_status: string
           updated_at: string
@@ -901,8 +906,10 @@ export type Database = {
           id?: string
           last_synced_at?: string | null
           normalized_email: string
+          provider_observed_at?: string | null
           provider_status?: string
           provider_subscriber_id?: string | null
+          provider_updated_at?: string | null
           sync_error?: string | null
           sync_status?: string
           updated_at?: string
@@ -914,8 +921,10 @@ export type Database = {
           id?: string
           last_synced_at?: string | null
           normalized_email?: string
+          provider_observed_at?: string | null
           provider_status?: string
           provider_subscriber_id?: string | null
+          provider_updated_at?: string | null
           sync_error?: string | null
           sync_status?: string
           updated_at?: string
@@ -1370,6 +1379,22 @@ export type Database = {
           _place_id: string
           _slug: string
           _source: string
+        }
+        Returns: string
+      }
+      apply_mailerlite_subscriber_state: {
+        Args: {
+          _added: string[]
+          _confirmed_at: string
+          _create: boolean
+          _email: string
+          _group_ids: string[]
+          _observed_at: string
+          _provider_id: string
+          _provider_updated_at: string
+          _removed: string[]
+          _status: string
+          _unsubscribed_at: string
         }
         Returns: string
       }

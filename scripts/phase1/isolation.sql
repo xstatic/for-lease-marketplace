@@ -1,5 +1,5 @@
 -- Permanent isolation suite (Phase 1 + Phase 2 Gate 1 listings).
--- One DO block that always ends by raising: "ALL 46 CHECKS PASSED" (or "FAIL n: ...").
+-- One DO block that always ends by raising: "ALL 50 CHECKS PASSED" (or "FAIL n: ...").
 -- Raising rolls everything back, so the suite leaves no data. Run it with a privileged
 -- SQL session that may SET ROLE authenticated (the project's database SQL tool).
 DO $suite$
@@ -453,5 +453,68 @@ BEGIN
   BEGIN INSERT INTO public.mailerlite_webhook_events (event_key, event_type) VALUES ('iso-webhook-hash', 'subscriber.active');
     RAISE EXCEPTION 'FAIL 46: duplicate webhook event accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
 
-  RAISE EXCEPTION 'ALL 46 CHECKS PASSED (rolled back, no data kept)';
+  -- 47-50. Webhook reconciliation (apply_mailerlite_subscriber_state): server-only, idempotent, ordered, source- and opt-out-preserving
+  DECLARE
+    fn text := 'public.apply_mailerlite_subscriber_state(text,text,text,text[],text[],text[],boolean,timestamptz,timestamptz,timestamptz,timestamptz)';
+    gid text := (SELECT mailerlite_group_id FROM public.markets WHERE id = dab);
+    em text := 'iso-reconcile@example.com'; sid uuid; res text;
+    t0 timestamptz := now() - interval '10 minutes';
+  BEGIN
+    -- 47. the routine is not callable from browsers and the durable payload column exists
+    IF has_function_privilege('anon', fn, 'EXECUTE') OR has_function_privilege('authenticated', fn, 'EXECUTE')
+       OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='mailerlite_webhook_events' AND column_name='payload')
+       THEN RAISE EXCEPTION 'FAIL 47: webhook reconciliation reachable from browsers or payload not stored'; END IF;
+    IF gid IS NULL THEN gid := 'iso-ml-group'; UPDATE public.markets SET mailerlite_group_id = gid WHERE id = dab; END IF;
+
+    -- 48. repeated and equivalent applications never duplicate consent history, and never change the original source
+    IF public.apply_mailerlite_subscriber_state(em, NULL, 'active', ARRAY[gid], '{}', '{}', false, t0, t0, NULL, NULL) <> 'unknown'
+       THEN RAISE EXCEPTION 'FAIL 48a: unknown subscriber created without a creating event'; END IF;
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'unconfirmed', ARRAY[gid, 'unmapped-group'], ARRAY[gid], '{}', true, t0, t0, NULL, NULL);
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'unconfirmed', ARRAY[gid, 'unmapped-group'], ARRAY[gid], '{}', true, t0, t0, NULL, NULL);
+    SELECT id INTO sid FROM public.marketing_subscribers WHERE normalized_email = em;
+    IF (SELECT count(*) FROM public.marketing_subscriptions WHERE subscriber_id = sid) <> 1
+       OR (SELECT count(*) FROM public.marketing_consent_events WHERE subscriber_id = sid AND action = 'opt_in') <> 1
+       THEN RAISE EXCEPTION 'FAIL 48b: duplicate subscription or consent from a repeated event'; END IF;
+    UPDATE public.marketing_subscriptions SET source = 'flif' WHERE subscriber_id = sid;
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'active', ARRAY[gid], '{}', '{}', true, t0 + interval '1 minute', t0 + interval '1 minute', t0 + interval '1 minute', NULL);
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'active', ARRAY[gid], ARRAY[gid], '{}', true, t0 + interval '1 minute', t0 + interval '2 minutes', t0 + interval '1 minute', NULL);
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'active', ARRAY[gid], '{}', '{}', false, t0 + interval '1 minute', t0 + interval '3 minutes', t0 + interval '1 minute', NULL);
+    IF (SELECT count(*) FROM public.marketing_consent_events WHERE subscriber_id = sid AND action = 'confirmed') <> 1
+       OR (SELECT source || '/' || status FROM public.marketing_subscriptions WHERE subscriber_id = sid) <> 'flif/active'
+       OR (SELECT confirmed_at FROM public.marketing_subscriptions WHERE subscriber_id = sid) <> t0 + interval '1 minute'
+       THEN RAISE EXCEPTION 'FAIL 48c: duplicate confirmation, lost source or wrong confirmation time'; END IF;
+
+    -- 49. an older provider state, or an earlier read when provider times tie or are missing, never overwrites a newer one
+    res := public.apply_mailerlite_subscriber_state(em, 'p1', 'unconfirmed', ARRAY[gid], '{}', '{}', false, t0, now(), NULL, NULL);
+    IF res <> 'stale' THEN RAISE EXCEPTION 'FAIL 49a: older provider state applied (%)', res; END IF;
+    res := public.apply_mailerlite_subscriber_state(em, 'p1', 'unsubscribed', '{}', '{}', '{}', false, t0 + interval '1 minute', t0 + interval '2 minutes', NULL, NULL);
+    IF res <> 'stale' THEN RAISE EXCEPTION 'FAIL 49b: earlier read applied over a later one (%)', res; END IF;
+    res := public.apply_mailerlite_subscriber_state(em, 'p1', 'unsubscribed', '{}', '{}', '{}', false, NULL, t0 + interval '2 minutes', NULL, NULL);
+    IF res <> 'stale' THEN RAISE EXCEPTION 'FAIL 49c: untimed earlier read applied (%)', res; END IF;
+    IF (SELECT provider_status FROM public.marketing_subscribers WHERE id = sid) <> 'active'
+       OR (SELECT status FROM public.marketing_subscriptions WHERE subscriber_id = sid) <> 'active'
+       OR (SELECT count(*) FROM public.marketing_consent_events WHERE subscriber_id = sid) <> 2
+       THEN RAISE EXCEPTION 'FAIL 49d: stale state changed records'; END IF;
+
+    -- 50. explicit group removal is recorded once, survives later confirmations, and only an explicit re-add reactivates it
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'active', '{}', '{}', ARRAY[gid], false, t0 + interval '4 minutes', t0 + interval '4 minutes', NULL, NULL);
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'active', '{}', '{}', ARRAY[gid], false, t0 + interval '4 minutes', t0 + interval '5 minutes', NULL, NULL);
+    IF (SELECT status FROM public.marketing_subscriptions WHERE subscriber_id = sid) <> 'unsubscribed'
+       OR (SELECT count(*) FROM public.marketing_consent_events WHERE subscriber_id = sid AND action = 'opt_out') <> 1
+       OR (SELECT provider_status FROM public.marketing_subscribers WHERE id = sid) <> 'active'
+       THEN RAISE EXCEPTION 'FAIL 50a: group removal missing, duplicated or changed global status'; END IF;
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'active', ARRAY[gid], '{}', '{}', false, t0 + interval '6 minutes', t0 + interval '6 minutes', NULL, NULL);
+    IF (SELECT status FROM public.marketing_subscriptions WHERE subscriber_id = sid) <> 'unsubscribed'
+       THEN RAISE EXCEPTION 'FAIL 50b: explicitly removed group reactivated by reconciliation'; END IF;
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'active', ARRAY[gid], ARRAY[gid], '{}', false, t0 + interval '7 minutes', t0 + interval '7 minutes', NULL, NULL);
+    IF (SELECT source || '/' || status FROM public.marketing_subscriptions WHERE subscriber_id = sid) <> 'flif/active'
+       THEN RAISE EXCEPTION 'FAIL 50c: explicit re-add not applied or source changed'; END IF;
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'unsubscribed', '{}', '{}', '{}', false, t0 + interval '8 minutes', t0 + interval '8 minutes', NULL, t0 + interval '8 minutes');
+    PERFORM public.apply_mailerlite_subscriber_state(em, 'p1', 'unsubscribed', '{}', '{}', '{}', false, t0 + interval '8 minutes', t0 + interval '9 minutes', NULL, t0 + interval '8 minutes');
+    IF (SELECT provider_status FROM public.marketing_subscribers WHERE id = sid) <> 'unsubscribed'
+       OR (SELECT count(*) FROM public.marketing_consent_events WHERE subscriber_id = sid AND action = 'unsubscribed') <> 1
+       THEN RAISE EXCEPTION 'FAIL 50d: global unsubscribe missing or duplicated'; END IF;
+  END;
+
+  RAISE EXCEPTION 'ALL 50 CHECKS PASSED (rolled back, no data kept)';
 END $suite$;

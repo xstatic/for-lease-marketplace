@@ -28,6 +28,7 @@ import { Route as PocCheckConfirmRouteImport } from './routes/poc-check.confirm'
 import { Route as AdminMarketsIndexRouteImport } from './routes/admin.markets.index'
 import { Route as AdminMarketsSlugRouteImport } from './routes/admin.markets.$slug'
 import { Route as ApiPublicMailerliteWebhookRouteImport } from './routes/api/public/mailerlite-webhook'
+import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -125,6 +126,12 @@ const ApiPublicMailerliteWebhookRoute =
     path: '/api/public/mailerlite-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiWorkflowsWorkflowIdStepsRoute =
+  ApiWorkflowsWorkflowIdStepsRouteImport.update({
+    id: '/api/workflows/$workflowId/steps',
+    path: '/api/workflows/$workflowId/steps',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -146,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/admin/markets/$slug': typeof AdminMarketsSlugRoute
   '/api/public/mailerlite-webhook': typeof ApiPublicMailerliteWebhookRoute
   '/admin/markets/': typeof AdminMarketsIndexRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -167,6 +175,7 @@ export interface FileRoutesByTo {
   '/admin/markets/$slug': typeof AdminMarketsSlugRoute
   '/api/public/mailerlite-webhook': typeof ApiPublicMailerliteWebhookRoute
   '/admin/markets': typeof AdminMarketsIndexRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -189,6 +198,7 @@ export interface FileRoutesById {
   '/admin/markets/$slug': typeof AdminMarketsSlugRoute
   '/api/public/mailerlite-webhook': typeof ApiPublicMailerliteWebhookRoute
   '/admin/markets/': typeof AdminMarketsIndexRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
     | '/admin/markets/$slug'
     | '/api/public/mailerlite-webhook'
     | '/admin/markets/'
+    | '/api/workflows/$workflowId/steps'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/admin/markets/$slug'
     | '/api/public/mailerlite-webhook'
     | '/admin/markets'
+    | '/api/workflows/$workflowId/steps'
   id:
     | '__root__'
     | '/'
@@ -254,6 +266,7 @@ export interface FileRouteTypes {
     | '/admin/markets/$slug'
     | '/api/public/mailerlite-webhook'
     | '/admin/markets/'
+    | '/api/workflows/$workflowId/steps'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -276,6 +289,7 @@ export interface RootRouteChildren {
   AdminMarketsSlugRoute: typeof AdminMarketsSlugRoute
   ApiPublicMailerliteWebhookRoute: typeof ApiPublicMailerliteWebhookRoute
   AdminMarketsIndexRoute: typeof AdminMarketsIndexRoute
+  ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -413,6 +427,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMailerliteWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/workflows/$workflowId/steps': {
+      id: '/api/workflows/$workflowId/steps'
+      path: '/api/workflows/$workflowId/steps'
+      fullPath: '/api/workflows/$workflowId/steps'
+      preLoaderRoute: typeof ApiWorkflowsWorkflowIdStepsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -436,6 +457,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminMarketsSlugRoute: AdminMarketsSlugRoute,
   ApiPublicMailerliteWebhookRoute: ApiPublicMailerliteWebhookRoute,
   AdminMarketsIndexRoute: AdminMarketsIndexRoute,
+  ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

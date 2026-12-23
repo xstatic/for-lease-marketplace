@@ -48,6 +48,47 @@ export async function upsertMailerLiteSubscriber(email: string, groupIds: string
   return result.data;
 }
 
+export type MailerLiteSubscriberState = {
+  id: string;
+  email: string;
+  status: MailerLiteSubscriber["status"];
+  groupIds: string[];
+  updatedAt: string | null;
+  confirmedAt: string | null;
+  unsubscribedAt: string | null;
+};
+
+/** MailerLite reports UTC as "YYYY-MM-DD HH:MM:SS" with no zone. */
+export function mailerLiteTime(value: unknown): string | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(value)) return null;
+  const iso = /[zZ]|[+-]\d{2}:?\d{2}$/.test(value) ? value.replace(" ", "T") : `${value.replace(" ", "T")}Z`;
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
+/** The subscriber's authoritative current state, or null when MailerLite no longer has the subscriber. */
+export async function getMailerLiteSubscriber(idOrEmail: string): Promise<MailerLiteSubscriberState | null> {
+  const key = process.env["MAILERLITE_API_KEY"];
+  if (!key) throw new Error("MailerLite API credentials are not configured");
+  const response = await fetch(`${API}/subscribers/${encodeURIComponent(idOrEmail)}`, {
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, signal: AbortSignal.timeout(20_000),
+  });
+  if (response.status === 404) { await response.body?.cancel(); return null; }
+  if (!response.ok) {
+    console.error(`MailerLite subscriber read failed [${response.status}]`, (await response.text()).slice(0, 300));
+    throw new Error(`MailerLite request failed (${response.status})`);
+  }
+  const { data } = await response.json() as { data: Record<string, unknown> };
+  const groups = Array.isArray(data["groups"]) ? data["groups"] as Array<{ id?: unknown }> : [];
+  return {
+    id: String(data["id"]), email: String(data["email"]), status: data["status"] as MailerLiteSubscriber["status"],
+    groupIds: groups.flatMap((g) => typeof g.id === "string" || typeof g.id === "number" ? [String(g.id)] : []),
+    updatedAt: mailerLiteTime(data["updated_at"]),
+    confirmedAt: mailerLiteTime(data["opted_in_at"]) ?? mailerLiteTime(data["subscribed_at"]),
+    unsubscribedAt: mailerLiteTime(data["unsubscribed_at"]),
+  };
+}
+
 export async function removeMailerLiteGroup(subscriberId: string, groupId: string): Promise<void> {
   await request<void>(`/subscribers/${encodeURIComponent(subscriberId)}/groups/${encodeURIComponent(groupId)}`, { method: "DELETE" });
 }

@@ -57,13 +57,15 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
   const { decideServing, isManagementPathAllowed, needsTesterCheck } = await import("./lib/market-rules");
   const nav = await import("./lib/session-recovery-rules");
   const url = new URL(request.url);
+  // Machine endpoints authenticate themselves (provider signature / platform workflow key) and answer on every
+  // host, so they skip host lookups: webhook acknowledgment must not spend its time budget on routing reads.
+  if (url.pathname === "/api/public/mailerlite-webhook" || url.pathname.startsWith("/api/workflows/")) return next();
   const hostname = hostnameFromUrl(request.url);
   const { role, redirectToHost, market } = await lookupHost(hostname);
   if (role === null) {
     const { lookupDirectoryHost } = await import("./lib/directory.server");
     const directory = await lookupDirectoryHost(hostname);
     if (!directory) return next(); // unknown host: routes answer 404
-    if (url.pathname === "/api/public/mailerlite-webhook") return next();
     if (directory.role === "redirect" && directory.redirectToHost)
       return new Response(null, { status: 301, headers: { Location: redirectUrl(request.url, directory.redirectToHost) } });
     if (directory.role !== "primary") return htmlPage(404, "Not found", "This page doesn't exist.");
@@ -80,7 +82,6 @@ const marketGateMiddleware = createMiddleware().server(async ({ next, request })
     if (!vr.validNonce(nonce)) return new Response(JSON.stringify({ ok: false }), { status: 400, headers: { "content-type": "application/json" } });
     return new Response(JSON.stringify({ ok: true, proof: await vr.verificationProof(market.id, hostname, nonce) }), { status: 200, headers: { "content-type": "application/json" } });
   }
-  if (url.pathname === "/api/public/mailerlite-webhook") return next();
   if (market?.kind === "management" && role === "primary" && !isManagementPathAllowed(url.pathname)) {
     return htmlPage(404, "Not found", "This page doesn't exist.");
   }

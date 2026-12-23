@@ -169,6 +169,13 @@
       "when": 1797200324394,
       "tag": "0023_gate3cd_revoke_browser_table_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798041759386,
+      "tag": "0024_mailerlite_webhook_durable_receipt",
+      "breakpoints": true
     }
   ]
 }

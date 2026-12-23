@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { networkSettings } from "./network-settings.server";
 import { listMailerLiteGroups, removeMailerLiteGroup, upsertMailerLiteSubscriber } from "./mailerlite.server";
 import {
-  mayRequestMarketing, normalizeEmail, statusFromWebhook, subscriptionMessage, uniqueStrings, webhookSubscriptionScope,
+  mayRequestMarketing, normalizeEmail, subscriptionMessage, uniqueStrings,
   type MarketingSource, type SubscriberStatus,
 } from "./gate3cd-rules";
 
@@ -236,63 +236,6 @@ export async function saveAccountPreferences(userId: string, selectedMarketIds: 
 
   if (!selections.length) return { ok: true, status: subscriber?.provider_status ?? "unsubscribed", message: "Your regional and statewide email subscriptions have been removed." };
   return recordAndSyncSubscription({ email: prefs.email, userId, source: "account_preferences", selections });
-}
-
-export async function processMailerLiteEvent(rawBody: string): Promise<void> {
-  const payload = JSON.parse(rawBody) as Record<string, unknown>;
-  const eventType = String(payload["type"] ?? payload["event"] ?? "");
-  const nested = payload["subscriber"];
-  const subscriberData = (nested && typeof nested === "object" ? nested : payload) as Record<string, unknown>;
-  const email = typeof subscriberData["email"] === "string" ? normalizeEmail(subscriberData["email"]) : null;
-  if (!email) return;
-  const providerId = typeof subscriberData["id"] === "string" ? subscriberData["id"] : null;
-  const groupData = payload["group"] as { id?: unknown } | undefined;
-  const groupId = typeof groupData?.id === "string" ? groupData.id : null;
-  const status = statusFromWebhook(eventType, typeof subscriberData["status"] === "string" ? subscriberData["status"] : undefined);
-  if (!status) return;
-  let subscriber = await subscriberForEmail(email, null);
-  if (!subscriber && (eventType === "subscriber.created" || eventType === "subscriber.active" || eventType === "subscriber.added_to_group")) {
-    subscriber = await ensureSubscriber(email, null);
-  }
-  if (!subscriber) return;
-  const now = new Date().toISOString();
-  const globalEvent = ["subscriber.unsubscribed", "subscriber.bounced", "subscriber.spam_reported", "subscriber.deleted", "subscriber.active", "subscriber.updated"].includes(eventType);
-  if (globalEvent) {
-    await supabaseAdmin.from("marketing_subscribers").update({ provider_subscriber_id: providerId ?? subscriber.provider_subscriber_id, provider_status: status, sync_status: "synced", sync_error: null, last_synced_at: now, updated_at: now }).eq("id", subscriber.id);
-    const update = {
-      status,
-      confirmed_at: status === "active" ? now : null,
-      unsubscribed_at: status === "unsubscribed" ? now : null,
-      sync_status: "synced", sync_error: null, last_synced_at: now, updated_at: now,
-    };
-    if (webhookSubscriptionScope(status) === "exclude-unsubscribed") {
-      // Confirmation activates newly pending consent and existing active groups, never a group explicitly removed earlier.
-      await supabaseAdmin.from("marketing_subscriptions").update(update).eq("subscriber_id", subscriber.id).neq("status", "unsubscribed");
-    } else {
-      await supabaseAdmin.from("marketing_subscriptions").update(update).eq("subscriber_id", subscriber.id);
-    }
-  }
-  if (groupId && (eventType === "subscriber.added_to_group" || eventType === "subscriber.removed_from_group")) {
-    const { data: market } = await supabaseAdmin.from("markets").select("id").eq("mailerlite_group_id", groupId).maybeSingle();
-    const settings = await networkSettings();
-    const marketId = market?.id ?? (settings.statewide_mailerlite_group_id === groupId ? null : undefined);
-    if (marketId !== undefined) {
-      await supabaseAdmin.from("marketing_subscriptions").upsert({
-        subscriber_id: subscriber.id, market_id: marketId, group_id: groupId, source: "mailerlite_webhook", status,
-        confirmed_at: status === "active" ? now : null, unsubscribed_at: status === "unsubscribed" ? now : null,
-        sync_status: "synced", sync_error: null, last_synced_at: now, updated_at: now,
-      }, { onConflict: "subscriber_id,group_id" });
-      await supabaseAdmin.from("marketing_consent_events").insert({
-        subscriber_id: subscriber.id, market_id: marketId, group_id: groupId, source: "mailerlite_webhook",
-        action: eventType === "subscriber.removed_from_group" ? "opt_out" : status === "active" ? "confirmed" : "opt_in", occurred_at: now,
-      });
-    }
-  }
-  if (globalEvent) {
-    const { data: subs } = await supabaseAdmin.from("marketing_subscriptions").select("market_id, group_id").eq("subscriber_id", subscriber.id);
-    const action = eventType === "subscriber.unsubscribed" ? "unsubscribed" : eventType === "subscriber.bounced" ? "bounced" : eventType === "subscriber.spam_reported" ? "spam_reported" : eventType === "subscriber.deleted" ? "deleted" : status === "active" ? "confirmed" : "opt_in";
-    for (const sub of subs ?? []) await supabaseAdmin.from("marketing_consent_events").insert({ subscriber_id: subscriber.id, market_id: sub.market_id, group_id: sub.group_id, source: "mailerlite_webhook", action, occurred_at: now });
-  }
 }
 
 export async function subscriptionAdminSummary() {

@@ -62,3 +62,4 @@ use the editor.
 - The FLM homepage uses the scoped `.theme-command` tokens in `src/styles.css` (dark charcoal + golden yellow). Why: Executive Command Center styling without affecting regional sites.
 - Run `scripts/production/smoke.py` with a fresh domain manifest and private per-host sessions after publishing. Why: real-host browser checks catch deployment-only failures while retaining lifecycle gates.
 - Gate 2 admin editing and Gate 3B Market Manager rules: `src/lib/AGENTS.md`.
+- Every webhook (MailerLite, Stripe, future) follows the Webhook standard in `src/lib/AGENTS.md`. Why: providers disable slow or lossy endpoints.
