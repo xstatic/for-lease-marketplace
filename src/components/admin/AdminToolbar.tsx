@@ -25,7 +25,7 @@ export function AdminToolbar({ context, onViewAsVisitor, onEdit }: {
 }) {
   const { pathname } = useLocation();
   const params = useParams({ strict: false });
-  const slug = pathname.startsWith("/l/") ? params.slug : undefined;
+  const slug = pathname.startsWith("/l/") ? params["slug"] : undefined;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const localSignOut = useServerFn(signOutLocal), networkSignOut = useServerFn(signOutNetwork), clearCookie = useServerFn(clearSessionCookie);
